@@ -16,10 +16,26 @@ O que funcionou e o que foi rejeitado está em [`docs/guia-de-producao.md`](docs
    bun install
    ```
 
-2. Peça à IA (Claude Code, Codex...) dentro do repositório, por exemplo:
-   *"Quero um vídeo da feature X do card 1234, com narração, marca PecTrace."*
-   A skill [`novo-video`](.claude/skills/novo-video/SKILL.md) conduz o resto: briefing, dados reais, roteiro
-   para aprovação, `bun run novo`, capturas, narração, construção, conferência e render.
+2. Abra o agente (Claude Code, Codex...) na pasta do repositório e descreva o vídeo numa frase:
+
+   > Quero um vídeo novo sobre a validação de atendimentos (card 1234, branch `feat/validacao`, repositório
+   > `~/repos/agrotrace-v3-2`). Marca Agrotrace, com narração, para os gestores da JBS.
+
+   Não precisa lembrar de comando nenhum. A skill [`novo-video`](.claude/skills/novo-video/SKILL.md) conduz o
+   resto e para em quatro pontos para você decidir:
+
+   | Parada | O que você recebe | O que você responde |
+   |---|---|---|
+   | 1. Tratamento | A ideia, três estruturas e o storyboard por plano | Aprovo, ou o que mudar |
+   | 2. Prova | 15 a 20 s do momento central | Aprovo, ou o que mudar |
+   | 3. Narração | O roteiro falado e o custo estimado | Ok para gerar |
+   | 4. Entrega | O MP4, a folha de contato e o relatório do `conferir` | Pedidos por plano, ou entregue |
+
+   Antes das capturas o agente pede para você subir os servidores do produto. Faltando algo essencial no pedido
+   (feature, repositório, marca, narração), ele pergunta tudo numa mensagem só.
+
+   **Para retomar** noutra sessão: *"continua o vídeo validacao-atendimentos"*. O agente lê
+   `src/videos/<slug>/ANDAMENTO.md`, que registra a fase atual, as aprovações e as decisões.
 
 3. Ou crie o esqueleto à mão:
 

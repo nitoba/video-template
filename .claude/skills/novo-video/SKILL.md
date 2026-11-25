@@ -1,6 +1,6 @@
 ---
 name: novo-video
-description: Conduz a criação de um vídeo novo de feature neste template, do briefing ao MP4 narrado. Use sempre que pedirem um vídeo, demo, vídeo de lançamento ou apresentação de uma funcionalidade ("cria um vídeo da feature X", "quero um vídeo sobre...", "monta um vídeo do card..."), mesmo sem citar o template.
+description: Conduz a criação de um vídeo novo de feature neste template, do pedido ao MP4 conferido, e retoma um vídeo em andamento. Use sempre que pedirem um vídeo, demo, vídeo de lançamento ou apresentação de uma funcionalidade ("cria um vídeo da feature X", "quero um vídeo sobre...", "monta um vídeo do card...", "aqui está um vídeo novo"), mesmo sem citar o template, e quando pedirem para continuar um vídeo ("continua o vídeo X", "onde paramos?").
 ---
 
 # Novo vídeo
@@ -12,53 +12,94 @@ porquê. A referência de linguagem é a prova `src/videos/prova-direcao/` (com 
 Aja como roteirista, diretor e editor: história e direção vêm antes de qualquer efeito, e a identidade
 visual sai da marca e do nicho do vídeo, nunca da estética de outra marca.
 
-## 1. Briefing (pergunte só o que faltar)
+## Mapa
 
-- Feature, card ou branch; repositório do produto e onde estão os dados (banco local, API).
-- Público, duração, marca (`src/brands/`: agrotrace, pectrace ou nova), narração sim/não.
-- Siglas da feature e como se falam (a voz soletra maiúsculas: RAT → "ráti").
-- Quem vai subir os servidores do produto para as capturas (o usuário alterna web e CMS; não suba os três).
+O pedido pode ser uma frase ("quero um vídeo sobre X, do card Y"). Daí em diante o caminho é sempre este. Cada
+**PARADA** termina o turno com uma pergunta; nunca decida por quem pediu.
+
+| Fase | O que o agente faz | Termina em |
+|---|---|---|
+| 0. Pedido | Lê o guia; extrai do pedido o que já veio; pergunta só o que falta (briefing abaixo). | **PARADA** se faltar algo da lista obrigatória |
+| 1. Pasta | `bun run novo <slug> ...`; preenche `ANDAMENTO.md`. | segue |
+| 2. Material real | Commits e docs da feature, dados reais (só leitura), o conflito. | segue |
+| 3. Tratamento | `tratamento.md` com três estruturas, a escolhida e o storyboard por plano (Pencil quando ajudar). | **PARADA 1:** aprovação do tratamento |
+| 4. Telas | Skill `capturar-telas`. Pede antes para a pessoa subir os servidores do produto. | **PARADA** até os servidores estarem no ar |
+| 5. Prova | 15 a 20 s do momento central, renderizada e conferida. | **PARADA 2:** aprovação da prova |
+| 6. Narração | Roteiro falado; estima o custo da ElevenLabs. | **PARADA 3:** ok do custo antes de gerar |
+| 7. Vídeo completo | Constrói, folha por marcos, render, `conferir`, `audio`, revisão de contexto limpo. | **PARADA 4:** entrega com o relatório |
+
+**Diário.** `src/videos/<slug>/ANDAMENTO.md` diz em que fase o vídeo está, o que foi aprovado, decidido e o que
+falta. Atualize ao fim de cada fase e a cada aprovação. **Para retomar** ("continua o vídeo X"), leia o
+`ANDAMENTO.md` e o `tratamento.md` desse vídeo e siga da fase registrada, sem refazer o que já foi aprovado.
+
+Não pule fases: sem tratamento aprovado não há capturas, sem prova aprovada não há vídeo completo. Gastos
+(ElevenLabs, créditos de IA) sempre com estimativa e ok antes; nunca repita uma geração para "tentar de novo".
+
+## 0. Pedido e briefing
+
+Tire do pedido o que já veio e pergunte, numa mensagem só, o que faltar desta lista:
+
+- **Obrigatório:** a feature (card, branch ou descrição) e o repositório do produto; a marca (`src/brands/`:
+  agrotrace, pectrace ou nova); narração sim ou não.
+- **Com padrão, se não disserem:** público (cliente final), duração (cerca de 60 s; prova de 15 a 20 s), formato
+  (horizontal 1920×1080, com recortes vertical e quadrado depois), onde estão os dados (banco local de leitura).
+- **Quando houver:** siglas da feature e como se falam (a voz soletra maiúsculas: RAT → "ráti"); o que a pessoa
+  quer que apareça de qualquer jeito.
+
+Diga quais padrões você aplicou.
+
+## 1. Criar a pasta
+
+```bash
+bun install
+bun run novo <slug> --marca <agrotrace|pectrace> --titulo "Título" [--vertical]
+```
+
+Isso copia `src/videos/_modelo/` para `src/videos/<slug>/`, registra a composição e gera a trilha inicial. O
+modelo traz só a direção visual ligada (papel da marca, tema de movimento, legendas) e uma cena-exemplo: **não há
+estrutura pronta**. As cenas saem do tratamento aprovado, montadas com o kit e as receitas do catálogo do guia.
+Preencha o briefing no `ANDAMENTO.md`.
 
 ## 2. Material real
 
 1. Leia a documentação e os **commits recentes** da branch da feature (`git log`, READMEs): mudanças de
    última hora costumam ser o que a pessoa quer ver.
 2. Ache o conflito nos dados reais (consultas só de leitura). Números do vídeo vêm do banco, com data.
-3. Escreva `tratamento.md` (depois do passo 3, modelo em `_modelo/tratamento.md`): para quem, o problema,
-   a ideia em uma frase, **a estrutura desenhada para esta história** (três candidatas e a escolhida, abertura,
-   receitas e o porquê; diferente do vídeo anterior em pelo menos 4 de 6 itens), o que o vídeo não é, a tabela de
-   tempos com o porquê de cada plano e como ele sai, a direção de arte derivada da marca com o significado de cada
-   cor, e o princípio tirado de cada referência.
-4. **Storyboard por plano** no `tratamento.md` (guia, "Tratamento e prova"): plano, o que mostra, texto na tela
-   (até 6 palavras por linha), entrada, hold pela regra de leitura, duração, saída e por quê. Soma a ±10% da
-   duração combinada. Quando a escolha for visual, desenhe no Pencil: um quadro por plano com a captura real de
-   fundo, peças do design system só nas anotações, e as três estruturas lado a lado (guia, seção 12, "Storyboard no
-   Pencil"). Rode `craft-critique` nos quadros antes de mostrar. Peça aprovação do tratamento com o storyboard.
-5. Construa uma **prova de 15 a 20 s** com o momento central e peça aprovação antes do vídeo completo.
-   Só então detalhe `roteiro.md` com a narração.
 
-## 3. Criar o vídeo
+## 3. Tratamento e storyboard (PARADA 1)
 
-```bash
-bun install
-bun run novo <slug> --marca <agrotrace|pectrace> --titulo "Título"
-```
-
-Isso copia `src/videos/_modelo/` para `src/videos/<slug>/`, registra a composição e gera a trilha inicial. O
-modelo traz só a direção visual ligada (papel da marca, tema de movimento, legendas) e uma cena-exemplo: **não há
-estrutura pronta**. As cenas saem do tratamento aprovado, montadas com o kit e as receitas do catálogo do guia.
+1. Preencha `tratamento.md`: para quem, o problema, a ideia em uma frase, **a estrutura desenhada para esta
+   história** (três candidatas e a escolhida, abertura, receitas e o porquê; diferente do vídeo anterior em pelo
+   menos 4 de 6 itens), o que o vídeo não é, a direção de arte derivada da marca com o significado de cada cor, e
+   o princípio tirado de cada referência.
+2. **Storyboard por plano**, na tabela do `tratamento.md` (guia, "Tratamento e prova"): plano, o que mostra, texto
+   na tela (até 6 palavras por linha), entrada, hold pela regra de leitura, duração, saída e por quê. Soma a ±10%
+   da duração combinada.
+3. Quando a escolha for visual, desenhe no Pencil: um quadro por plano com a captura real de fundo, peças do design
+   system só nas anotações, e as três estruturas lado a lado (guia, seção 12, "Storyboard no Pencil"). Rode
+   `craft-critique` nos quadros antes de mostrar.
+4. Mostre a ideia, a estrutura escolhida e o storyboard e peça aprovação.
 
 ## 4. Telas reais
 
-Siga a skill `capturar-telas`. Capturas em `public/<slug>/telas/`, pontos de clique medidos e guardados em
-`story.ts`, dados pessoais abreviados antes de cada captura.
+Peça para a pessoa subir os servidores do produto que a cena precisa (ela alterna web e CMS; não suba os três) e
+espere. Depois siga a skill `capturar-telas`: capturas em `public/<slug>/telas/`, pontos de clique medidos e
+guardados em `story.ts`, dados pessoais abreviados antes de cada captura.
 
-## 5. Narração antes dos marcos
+## 5. Prova (PARADA 2)
 
-Se houver narração, siga a skill `narracao`: grave, rode `PLAN_ONLY=1 bun run narrar <slug>` e ajuste
-`timeline.json` (beat e marcos) até nenhuma fala passar muito da janela. Só então construa as cenas.
+Construa 15 a 20 s do momento central com as telas reais, trilha e foley (regras de construção na fase 7),
+renderize e confira com `bun run folha <slug> --marcos`. Mostre e peça aprovação antes do vídeo completo.
 
-## 6. Construir
+## 6. Narração antes dos marcos (PARADA 3)
+
+Detalhe `roteiro.md` com as falas. Se houver narração, estime os caracteres e o custo, peça o ok e siga a skill
+`narracao`: grave, rode `PLAN_ONLY=1 bun run narrar <slug>` e ajuste `timeline.json` (beat e marcos) até nenhuma
+fala passar muito da janela. Só então construa as cenas.
+
+## 7. Vídeo completo (PARADA 4)
+
+### Construir
 
 - Cenas em `Video.tsx` como funções do quadro, usando o kit (`src/kit/`). Marcos sempre por nome (`M.x`),
   nunca quadros soltos.
@@ -73,7 +114,7 @@ Se houver narração, siga a skill `narracao`: grave, rode `PLAN_ONLY=1 bun run 
 - Animações de apoio: skill `animacao-lottie`.
 - Trilha: edite `trilha.mjs` (tema, curva de energia, um silêncio, cliques nos marcos).
 
-## 7. Conferir e entregar
+### Conferir e entregar
 
 1. `bun run tipos`.
 2. Três quadros por plano (`REBUNDLE=1 bun run folha <slug> --marcos`), olhando de perto: texto sobre texto, foco
@@ -85,10 +126,11 @@ Se houver narração, siga a skill `narracao`: grave, rode `PLAN_ONLY=1 bun run 
 3. `bun run render <slug>` (em segundo plano; leva minutos) e, se narrado, `bun run narrar <slug>`. Veja o
    primeiro render sem som: a história precisa se entender só com imagem e legenda.
 4. `bun run conferir <slug>` e `bun run audio <slug>` (guia, seção 10): trechos parados, quadros vazios, saltos,
-   pops, legendas curtas ou longas demais, silêncios, LUFS (alvo −14), pico real e som atrasado. Responda a cada linha do relatório: "planejado,
-   porque..." ou corrija. Use os tempos do relatório em `bun run folha` para olhar cada achado.
+   pops, legendas curtas ou longas demais, silêncios, LUFS (alvo −14), pico real e som atrasado. Responda a cada
+   linha do relatório: "planejado, porque..." ou corrija. Use os tempos do relatório em `bun run folha` para olhar
+   cada achado.
 5. Revisão final por um subagente de contexto limpo (guia, seção 10): MP4, quadros a cada 0,5 s, tratamento,
    roteiro, relatório do `conferir` e as regras, sem o histórico. Corrija o que ele marcar com ✗.
 6. Folha de contato do MP4 final, entrega dos arquivos e um resumo do que é real e do que é ilustrativo.
-7. Registre no README da pasta do vídeo (ou em `roteiro.md`) as decisões e os dados usados.
+7. Registre no `ANDAMENTO.md` as decisões, os dados usados e as rodadas de correção; marque a fase como entregue.
 8. Acrescente o vídeo à tabela "Estruturas já usadas" do guia (forma, abertura e fecho).

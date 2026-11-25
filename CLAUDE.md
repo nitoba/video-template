@@ -4,8 +4,9 @@ Vídeos de features em Remotion, feitos com IA. Responda em pt-BR.
 
 - **Antes de criar ou editar um vídeo, leia `docs/guia-de-producao.md`.** Ele traz o que já foi aprovado e
   rejeitado, a receita técnica e o checklist.
-- Para um vídeo novo, use a skill `novo-video` (`.claude/skills/novo-video/SKILL.md`); ela chama
-  `capturar-telas`, `animacao-lottie` e `narracao` nos passos certos.
+- Para um vídeo novo, use a skill `novo-video` (`.claude/skills/novo-video/SKILL.md`), a partir da seção "Mapa":
+  ela chama `capturar-telas`, `animacao-lottie` e `narracao` nos passos certos e para nas aprovações. Para continuar
+  um vídeo, leia `src/videos/<slug>/ANDAMENTO.md` e siga da fase registrada.
 - Cada vídeo mora em `src/videos/<slug>/` e nasce com `bun run novo <slug> --marca <id> --titulo "..."`.
   Nunca edite `src/videos/_modelo/` para um vídeo específico: ele é o molde.
 - O kit (`src/kit/`), as marcas (`src/brands/`) e o núcleo (`src/core/`) são compartilhados. Mudança neles
