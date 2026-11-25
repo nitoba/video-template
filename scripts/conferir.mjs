@@ -110,6 +110,30 @@ for (const i of pops) console.log(`  ${at(fr[i].t)}  quadro ${i}${near(fr[i].t)}
 console.log(`Saltos isolados (corte seco planejado, ou chave fora de ordem): ${cortes.length || 'nenhum'}`);
 for (const i of cortes) console.log(`  ${at(fr[i].t)}  quadro ${i}  força ${sc[i].toFixed(2)}${near(fr[i].t)}`);
 
+// Legendas (LEGENDAS em story.ts): tempo de leitura e linhas, pelas regras da seção 10 do guia. Num vídeo narrado a fala
+// dita o tempo; aí só vale o mínimo de 2,5 s e o limite de duas linhas.
+const storyPath = slug && resolve(root, 'src/videos', slug, 'story.ts');
+const bloco = storyPath && existsSync(storyPath) ? /LEGENDAS[^=]*=\s*\[([\s\S]*?)\n\];/.exec(readFileSync(storyPath, 'utf8'))?.[1] : null;
+if (bloco) {
+	const legendas = [...bloco.matchAll(/\[\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*(['"`])((?:\\.|(?!\3).)*)\3\s*\]/g)].map((m) => [Number(m[1]), Number(m[2]), m[4].replace(/\\(.)/g, '$1')]);
+	const narrPath = resolve(root, 'src/videos', slug, 'narracao.json');
+	const narrado = existsSync(narrPath) && (JSON.parse(readFileSync(narrPath, 'utf8')).falas ?? []).length > 0;
+	// A caixa de `Legendas` (kit/motion.tsx) tem até 1600 px a 56 px: cerca de 55 caracteres por linha.
+	const linhas = (txt) => Math.ceil(txt.length / 55);
+	const achados = [];
+	legendas.forEach(([ini, fim, txt], i) => {
+		const dur = fim - ini;
+		const pede = narrado ? 2.5 : Math.max(2.5, txt.length / 15 + 1.5);
+		const notas = [];
+		if (dur < pede - 0.05) notas.push(`${dur.toFixed(1)} s na tela, pede ${pede.toFixed(1)} s`);
+		if (linhas(txt) > 2) notas.push(`~${linhas(txt)} linhas (máximo 2)`);
+		if (i > 0 && ini < legendas[i - 1][1]) notas.push('começa antes da anterior acabar');
+		if (notas.length) achados.push(`  ${at(ini)}  "${txt.length > 50 ? `${txt.slice(0, 47)}...` : txt}"  ${notas.join(' · ')}${near(ini)}`);
+	});
+	console.log(`\nLegendas (${legendas.length}, ${narrado ? 'vídeo narrado: mínimo de 2,5 s' : `sem narração: caracteres ÷ 15 + 1,5 s`}, até 2 linhas): ${achados.length ? `${achados.length} achado(s)` : 'ok'}`);
+	for (const a of achados) console.log(a);
+}
+
 if (as) {
 	const e = run('ffmpeg', ['-hide_banner', '-nostats', '-i', file, '-vn', '-af', `silencedetect=n=-50dB:d=${SILENCIO},ebur128=peak=true`, '-f', 'null', '-']).stderr;
 	const sum = e.slice(e.lastIndexOf('Summary'));

@@ -56,7 +56,12 @@ Quem faz o vídeo age como roteirista, diretor e editor. Efeito não salva uma c
 1. Escreva `tratamento.md` na pasta do vídeo (modelo em `src/videos/_modelo/tratamento.md`): para quem,
    o problema que essa pessoa sente, a ideia em uma frase, o roteiro em tabela, a direção de arte, a
    edição e o som. Peça aprovação.
-2. Construa uma **prova de 15 a 20 s** com o momento central da história (telas reais, trilha e
+2. **Storyboard por plano**, na tabela do `tratamento.md` e aprovado junto com ele, antes de qualquer código: o que
+   cada plano mostra, o texto na tela, entrada, hold e duração, e como sai (com a intenção da transição, seção 3).
+   Uma ideia por plano; a soma das durações fica a ±10% da duração combinada. Hold é o tempo com tudo assentado,
+   calculado pela regra de leitura da seção 10. Quando ajudar a decidir, desenhe os quadros no Pencil (seção 12,
+   "Storyboard no Pencil").
+3. Construa uma **prova de 15 a 20 s** com o momento central da história (telas reais, trilha e
    foley) e aprove antes do vídeo completo. Mudar a direção numa prova custa minutos; num vídeo de
    90 s custa o dia.
 
@@ -219,6 +224,11 @@ Componentes em `src/kit/motion.tsx`: `Stage`, `Layers`, `Spot`, `Peca`, `Cursor`
   - o clique no dia mergulha na barra do gráfico (whip zoom), com corte no pico e um clarão;
   - o pull-back revela que os pontos do mapa estão dentro do painel (match cut);
   - salto de horas: tela escurece, relógio grande rodando.
+- **A transição diz a intenção** (vocabulário dos guides do RemoCN): chicote lateral = energia, próximo assunto do
+  mesmo nível; mergulho (push-through) = entrar num detalhe; troca de foco = momento refinado, comparação; dissolver
+  = neutro, só quando nada muda de assunto. Escolha pela intenção e escreva o porquê na coluna "Saída" do storyboard.
+- **Título em kinetic type:** palavra curta fica 8 a 15 quadros; a palavra entra de 135% para 100% em cerca de 4
+  quadros (0,12 s), com antecipação de no máximo 110%; a última palavra da frase fica 2 a 4 vezes mais que as outras.
 - **Variar o ritmo:**
   - rampa de velocidade no replay (acelera e freia);
   - quase parado na tensão (slow push);
@@ -478,8 +488,8 @@ precisa parecer feito por um artista de motion.
 ## 9. Checklist de um vídeo novo
 
 1. Probe nos dados: quais são os conflitos reais e quem são os protagonistas?
-   Escreva `tratamento.md` e faça a prova de 15 a 20 s (seção "Direção antes de efeito") antes do vídeo
-   completo.
+   Escreva `tratamento.md`, o storyboard por plano e faça a prova de 15 a 20 s (seção "Direção antes de efeito")
+   antes do vídeo completo.
 2. Leia os commits recentes da branch da feature: mudanças de última hora costumam ser o que o usuário
    quer ver (na Validação, a comparação lado a lado da cópia e cola).
 3. Roteiro em tabela (tempo, história, função mostrada, legenda, som, narração), aprovado antes de
@@ -489,7 +499,8 @@ precisa parecer feito por um artista de motion.
    da voz.
 6. Câmera, foco e cursor em `story.ts` ou na composição; legendas e pílulas por cima.
 7. Animações de apoio no padrão da seção 5, conferidas por filmstrip nos momentos de pico.
-8. Folhas de quadros parados por trecho e correções.
+8. Folhas de quadros parados: três por plano (`bun run folha <slug> --marcos`), com autocrítica (`craft-critique`) e
+   no máximo duas rodadas de correção por plano.
 9. Trilha com a curva de energia, o tema, um silêncio e o J-cut. Conferir LUFS e forma de onda.
 10. Render completo (`bun run render <slug>`), mix da narração (`bun run narrar <slug>`), folha de contato do mp4 e `ffprobe`
     (quadros, duração, áudio).
@@ -518,7 +529,14 @@ filme, conferido no MP4 decodificado, não nas capturas do Studio.
   curva do roteiro (seção 7), e a distância entre cada marco e o ataque de som mais próximo. "SOM ATRASADO" é som
   chegando mais de 1,5 quadro depois da imagem, o contrário do J-cut. Marco sem som não é erro: som em tudo é
   *mickey mousing*.
+- **Legendas:** o `conferir` também lê `LEGENDAS` em `story.ts` e aponta legenda curta demais (regra de leitura
+  abaixo; num vídeo narrado, a fala manda e o mínimo é 2,5 s), com mais de duas linhas ou sobreposta à anterior.
 - **Para olhar um achado:** os tempos do relatório entram direto em `bun run folha <slug> <tempos...>`.
+- **Três quadros por plano:** `bun run folha <slug> --marcos [nome...]` monta uma linha por marco com a entrada
+  (marco + 2 quadros), o meio e o fim do hold (2 quadros antes do marco seguinte). Em cada linha, procure: corte nas
+  bordas, texto ilegível (menor que 28 px numa versão de 720p), fonte substituta, salto de enquadramento entre o fim
+  de uma linha e o começo da seguinte e o quadro do meio sem centro claro. No máximo duas rodadas de correção por
+  plano; se a terceira for necessária, o problema é do storyboard.
 
 É um relatório, não um veredito. Cada linha recebe uma resposta: "planejado, porque..." ou a correção.
 
@@ -528,11 +546,13 @@ Números de partida, vindos dos repositórios da seção 11; valem até um feedb
 
 | Regra | Medida |
 |---|---|
-| Tempo de leitura | Todo texto fica inteiro em quadro por pelo menos `caracteres ÷ 15 + 1,5` s. |
+| Tempo de leitura | Todo texto fica inteiro em quadro por pelo menos `caracteres ÷ 15 + 1,5` s, e nenhum texto fica menos de 1 s (30 quadros). Legenda narrada: de 2,5 a 4 s. |
+| Texto de tela | Título, chip ou rótulo com até 6 palavras por linha, que se leia em voz alta em cerca de 2 s. Mais que isso vai para a legenda ou para a fala. |
+| Cascata | 3 a 6 quadros entre elementos irmãos (100 a 200 ms), dentro dos 80 a 300 ms da seção 5. |
 | Tamanho de texto | Legenda com 56 px efetivos ou mais (5,2% da altura) e texto de apoio com 32 px ou mais, medidos no quadro renderizado (fonte × escalas × cosseno da rotação). Teste: reduza o quadro para 480 px de largura e leia. |
 | Captura ampliada | Pelo menos 1 px de captura por px de tela em todo quadro. Uma captura de 3360 px de largura aguenta zoom de até 1,75× no quadro de 1920 (a de 2880, até 1,5×); acima disso, recapture o trecho em escala maior ou erga uma `Peca`. |
 | Primeiro quadro | O quadro zero já é uma imagem pronta. Gancho em 3 s, sem abertura de logo. |
-| Marca e holds | Logo parado por 1 s ou mais; 0,5 s de respiro depois de uma entrada em lote; comparação inteira em quadro por 2,5 s antes do veredito. |
+| Marca e holds | Logo com um quadro de impacto (o hit, casado com o som) e parado por 1 s ou mais depois dele; 0,5 s de respiro depois de uma entrada em lote; comparação inteira em quadro por 2,5 s antes do veredito. |
 | Impacto de tela inteira | No máximo 3 por vídeo (tremor, clarão, carimbo), bem separados. Batida comum move só elementos. |
 | Sujeito | Ocupa pelo menos um terço da altura e nunca fica sob a legenda. |
 | Diferença do vídeo anterior | De seis itens (estrutura, abertura, plano-assinatura, caminho da câmera, forma da trilha e fecho), pelo menos quatro mudam. |
@@ -662,3 +682,72 @@ Regras de uso, dos mesmos repositórios:
 - Música e efeitos baixados da internet, e modelos de vídeo ou de música: risco de licença e custo, e a trilha já é
   sintetizada.
 - Arco de energia com porcentagens fixas: vira a estrutura repetida que já foi rejeitada.
+
+## 12. RemoCN (piloto, 25/11/2026)
+
+[RemoCN](https://remocn.dev) é um registro de componentes Remotion no formato shadcn (MIT): o código é copiado para
+o repositório e passa a ser nosso. Piloto no vídeo `piloto-remocn` com três componentes, captura real e a marca
+Agrotrace. Vale a regra de sempre: **mecânica sim, o visual de fábrica não.**
+
+### Como instalar
+
+- `bun run remocn <nome>...` (`scripts/remocn.mjs`) grava os arquivos do registro **byte a byte** em
+  `src/components/remocn/` e `src/lib/remocn*/`, com as dependências `@remocn/*`. Pacotes `@remotion/*` entram na
+  versão exata do `remotion` do projeto.
+- **Não use `npx shadcn add`:** no piloto ele trocou `" "` por `""` (`split(" ")` virou `split("")`, e a legenda
+  perderia o espaço entre palavras) e instalou `@remotion/captions` numa versão diferente do resto do Remotion.
+- O alias `@/` → `src/` está no `tsconfig.json` e no `remotion.config.ts` (o bundler não lê os `paths`).
+- Os componentes não usam Tailwind; as cores, a fonte e o fundo entram por props. Passe sempre a fonte da marca
+  (`fontFamily`) e `background="transparent"` para o `Paper` aparecer atrás: o padrão é Geist sobre gradiente.
+
+### O que o piloto mostrou
+
+| Componente | Resultado | Decisão |
+|---|---|---|
+| `screenshot-tour` | Aceita a captura real (`src`, tamanho natural, paradas em pixels da captura); a câmera viaja em arco entre as paradas e escurece o resto. O rótulo é uma etiqueta escura em mono ("01 / 03"), com cara de RemoCN. | Bom para um passeio rápido por uma tela. Não substitui o `Stage` com `trilho`, que tem cursor, clique, `Prof` e paralaxe. |
+| `caption-karaoke` | Usa o `Caption` do `@remotion/captions`, o mesmo formato da transcrição; preenche cada palavra no ritmo da fala. O padrão (texto branco com sombra) some sobre interface clara: precisa de `shadow={false}`, cor escura e um cartão de papel. | Candidato para legenda palavra por palavra (vídeos verticais, sem som). |
+| `rolling-number` | Rola cada casa como uma roda; no meio do giro, os dígitos vizinhos aparecem cortados. Separa milhar com espaço ("3 736"), não com ponto. Ocupa a tela toda (`AbsoluteFill` centrado). | Não entra: o odômetro do kit já usa o ponto do pt-BR. |
+
+### O que não trazer
+
+Product Scenes e blocos de UI (interface recriada, seção 4), Graphic Looks (trocam a identidade), os templates
+prontos (estrutura fixa) e o plugin `/remocn:video`, que tem pipeline próprio e pula tratamento, prova e conferência.
+O MCP (`https://remocn.dev/mcp`, só leitura) serve para procurar componente por intenção no tratamento.
+
+### O que veio dos guides do RemoCN
+
+Os guides (`remocn.dev/docs/guides`) e a skill Craft deles trazem números para coisas que já fazíamos de olho. Já
+estão no guia: o storyboard por plano ("Tratamento e prova"), a transição pela intenção e o kinetic type (seção 3), as
+regras de texto, cascata e logo (seção 10, "Regras que dá para medir") e os três quadros por plano
+(`bun run folha <slug> --marcos`). Além disso:
+
+- **Um mestre, vários recortes.** O vídeo nasce horizontal (1920×1080); a versão vertical (1080×1920) e a quadrada
+  são recortes do mesmo vídeo, com título, legenda e logo dentro da área central segura. Planeje a área central no
+  storyboard, não depois do render.
+- **Primeiro sem som.** A primeira revisão do render é sem áudio: se a história não se entende só com imagem e
+  legenda, o problema não é a trilha. A música desce durante o fecho, não corta no último quadro.
+- **Rodadas de direção.** De duas a três rodadas, cada uma com uma lista curta de pedidos por plano ("plano 4: hold
+  mais longo"), não "melhore o ritmo".
+
+Não adotamos: "tela recriada é melhor que gravação" (contraria a seção 4), a paleta, as fontes (Inter, Manrope) e o
+fundo escuro padrão deles, nem a tabela de durações fixas por arquétipo (vira estrutura repetida, seção "Direção,
+não fórmula"); as durações servem só como ordem de grandeza (anúncio de feature: cerca de 40 s em 8 planos, a
+demonstração é o plano mais longo, cerca de 10 s).
+
+### Storyboard no Pencil
+
+O Pencil (MCP do pen.dev) tem o design system real da Agrotrace, do PecTrace e do CMS (`design-system.pen` no
+repositório `agrotrace-v3-2`): logos, cores, tipografia, tags, badges e toasts. Use-o para desenhar o storyboard
+antes do código, nunca para redesenhar telas:
+
+- Um quadro de 1920×1080 (ou 1080×1920) por plano, com a **captura real como imagem de fundo**. Por cima, só o que o
+  vídeo acrescenta: título, chip, legenda, foco e a seta da trajetória da câmera. Peças do design system entram
+  apenas nessas camadas, nunca como interface recriada.
+- As três estruturas candidatas do tratamento ficam lado a lado num quadro branco (modo whiteboard), para escolher
+  vendo.
+- Depois de aprovado, leia o `.pen` pelo MCP para tirar posições, tamanhos e cores do quadro, em vez de medir à mão.
+
+Antes de mostrar os quadros, rode a skill `craft-critique` em modo de autocrítica sobre eles (legibilidade,
+contraste, alinhamento, um só centro por quadro); ela vale também para a folha de `--marcos`. A `craft-states`
+ajuda a listar os estados reais que a feature tem (vazio, carregando, erro, sucesso) e que o roteiro pode usar como
+conflito e virada. Não rode o `craft-setup`: o `DESIGN.md` que ele cria repetiria `src/brands/` e este guia.

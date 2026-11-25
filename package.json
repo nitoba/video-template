@@ -13,10 +13,12 @@
     "conferir": "node scripts/conferir.mjs",
     "audio": "uv run --quiet scripts/audio.py",
     "lottie-limpar": "node scripts/lottie-limpar.mjs",
+    "remocn": "node scripts/remocn.mjs",
     "tipos": "tsc --noEmit -p ."
   },
   "dependencies": {
     "@react-three/fiber": "9.8.2",
+    "@remotion/captions": "4.0.539",
     "@remotion/cli": "4.0.539",
     "@remotion/google-fonts": "4.0.539",
     "@remotion/gsap": "4.0.539",

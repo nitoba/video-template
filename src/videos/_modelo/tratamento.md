@@ -20,9 +20,12 @@
 - **Abertura (o primeiro gesto que prende):**
 - **Receitas do catálogo que entram e por quê; receitas novas que este vídeo pede:**
 
-| Tempo | Momento | Imagem (tela real, material do nicho) | Por que este plano | Texto na tela | Como sai (o objeto que passa adiante) | Som |
-|---|---|---|---|---|---|---|
-| | | | | | | |
+**Storyboard** (um plano por linha, uma ideia por plano; a soma das durações a ±10% da duração do vídeo; hold pela
+regra de leitura do guia, seção 10; quadros desenhados no Pencil quando a escolha for visual, guia, seção 12):
+
+| Tempo | Momento | Imagem (tela real, material do nicho) | Por que este plano | Texto na tela (até 6 palavras por linha) | Entrada · hold · duração | Como sai e com que intenção (o objeto que passa adiante) | Som |
+|---|---|---|---|---|---|---|---|
+| | | | | | | | |
 
 ## Direção de arte (da marca e do nicho, não das referências)
 

@@ -14,6 +14,7 @@ import {Video as ComoFazemosReserva} from './como-fazemos-reserva/Video';
 import {TOTAL as TRES_ERROS_RESERVA_TOTAL} from './tres-erros-reserva/story';
 import {Video as TresErrosReserva} from './tres-erros-reserva/Video';
 import {TOTAL as EXEMPLO_SKIA_GSAP_TOTAL, Video as ExemploSkiaGsap} from './exemplo-skia-gsap/Video';
+import {TOTAL as PILOTO_REMOCN_TOTAL, Video as PilotoRemocn} from './piloto-remocn/Video';
 // <imports>
 
 export type VideoEntry = {id: string; component: React.FC; frames: number; width?: number; height?: number};
@@ -27,5 +28,6 @@ export const VIDEOS: VideoEntry[] = [
 	{id: 'como-fazemos-reserva', component: ComoFazemosReserva, frames: COMO_FAZEMOS_RESERVA_TOTAL},
 	{id: 'tres-erros-reserva', component: TresErrosReserva, frames: TRES_ERROS_RESERVA_TOTAL, width: 1080, height: 1920},
 	{id: 'exemplo-skia-gsap', component: ExemploSkiaGsap, frames: EXEMPLO_SKIA_GSAP_TOTAL, width: 1080, height: 1920},
+	{id: 'piloto-remocn', component: PilotoRemocn, frames: PILOTO_REMOCN_TOTAL},
 	// <videos>
 ];

@@ -28,8 +28,13 @@ visual sai da marca e do nicho do vídeo, nunca da estética de outra marca.
    a ideia em uma frase, **a estrutura desenhada para esta história** (três candidatas e a escolhida, abertura,
    receitas e o porquê; diferente do vídeo anterior em pelo menos 4 de 6 itens), o que o vídeo não é, a tabela de
    tempos com o porquê de cada plano e como ele sai, a direção de arte derivada da marca com o significado de cada
-   cor, e o princípio tirado de cada referência. Peça aprovação.
-4. Construa uma **prova de 15 a 20 s** com o momento central e peça aprovação antes do vídeo completo.
+   cor, e o princípio tirado de cada referência.
+4. **Storyboard por plano** no `tratamento.md` (guia, "Tratamento e prova"): plano, o que mostra, texto na tela
+   (até 6 palavras por linha), entrada, hold pela regra de leitura, duração, saída e por quê. Soma a ±10% da
+   duração combinada. Quando a escolha for visual, desenhe no Pencil: um quadro por plano com a captura real de
+   fundo, peças do design system só nas anotações, e as três estruturas lado a lado (guia, seção 12, "Storyboard no
+   Pencil"). Rode `craft-critique` nos quadros antes de mostrar. Peça aprovação do tratamento com o storyboard.
+5. Construa uma **prova de 15 a 20 s** com o momento central e peça aprovação antes do vídeo completo.
    Só então detalhe `roteiro.md` com a narração.
 
 ## 3. Criar o vídeo
@@ -71,13 +76,16 @@ Se houver narração, siga a skill `narracao`: grave, rode `PLAN_ONLY=1 bun run 
 ## 7. Conferir e entregar
 
 1. `bun run tipos`.
-2. Folhas de quadros por trecho (`REBUNDLE=1 bun run folha <slug> <tempos...>`), olhando de perto: texto
-   sobre texto, foco desalinhado, nome completo ou dado pessoal visível.
+2. Três quadros por plano (`REBUNDLE=1 bun run folha <slug> --marcos`), olhando de perto: texto sobre texto, foco
+   desalinhado, corte nas bordas, texto ilegível, fonte substituta, salto entre o fim de um plano e o começo do
+   seguinte, nome completo ou dado pessoal visível. Autocrítica com `craft-critique` sobre a folha antes de
+   mostrar; no máximo duas rodadas por plano.
    Revise como editor, com quadros a cada 0,5 s do MP4. Pergunte: o ritmo de leitura está certo? Todo
    quadro tem um centro claro? A câmera está viva? Há dois movimentos competindo? O fecho segura demais?
-3. `bun run render <slug>` (em segundo plano; leva minutos) e, se narrado, `bun run narrar <slug>`.
+3. `bun run render <slug>` (em segundo plano; leva minutos) e, se narrado, `bun run narrar <slug>`. Veja o
+   primeiro render sem som: a história precisa se entender só com imagem e legenda.
 4. `bun run conferir <slug>` e `bun run audio <slug>` (guia, seção 10): trechos parados, quadros vazios, saltos,
-   pops, silêncios, LUFS (alvo −14), pico real e som atrasado. Responda a cada linha do relatório: "planejado,
+   pops, legendas curtas ou longas demais, silêncios, LUFS (alvo −14), pico real e som atrasado. Responda a cada linha do relatório: "planejado,
    porque..." ou corrija. Use os tempos do relatório em `bun run folha` para olhar cada achado.
 5. Revisão final por um subagente de contexto limpo (guia, seção 10): MP4, quadros a cada 0,5 s, tratamento,
    roteiro, relatório do `conferir` e as regras, sem o histórico. Corrija o que ele marcar com ✗.
