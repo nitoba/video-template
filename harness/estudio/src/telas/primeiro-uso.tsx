@@ -6,7 +6,8 @@ import {fileURLToPath} from 'node:url';
 import {useEffect, useState} from 'react';
 import {cor, espaco, raio} from '../tema/tokens';
 import {estilo} from '../tema/estilo';
-import {Botao, Broto, Caixa, CampoTexto, Coluna, Icone, Linha, Segmentado, Select, Tag} from '../componentes/base';
+import {Botao, Broto, Caixa, Coluna, Icone, Linha, Segmentado, Select, Tag} from '../componentes/base';
+import {CampoDePasta} from '../componentes/formulario/campo-de-pasta';
 import {MODELO_PADRAO_DO_PI, type ConfiguracoesDoEstudio, type ProvedorDoPi, type Resposta} from '../ponte/contrato';
 import {ITENS_DE_MODELO} from '../estado/modelos';
 import {nomeDoProvedor} from '../estado/formatos';
@@ -141,7 +142,7 @@ export function PrimeiroUso({situacao = 'padrao', passoInicial = 1, provedores, 
 					<Coluna e={{alignItems: 'center', gap: espaco[4], width: 560}} nome="PrimeiroUso.pasta">
 						<TextoPx tamanho={24} linha={32} familia="display" peso={600} alinhar="center">Onde está o template de vídeos?</TextoPx>
 						<TextoPx tamanho={14} linha={22} cor="textMuted" alinhar="center">A pasta com src/videos, o kit e os guias. Os vídeos nascem dentro dela.</TextoPx>
-						<CampoTexto mono valor={pasta} onMudar={setPasta} onEnviar={concluir} largura={560} icone="folder" erro={erroDaPasta} testId="uso-pasta" />
+						<CampoDePasta valor={pasta} onMudar={setPasta} onEnviar={concluir} largura={560} erro={erroDaPasta} rotuloDoSeletor="Escolher esta pasta" testId="uso-pasta" />
 						{pastaValida && (
 							<Linha e={{alignItems: 'center', gap: espaco[2], width: 560}} testId="uso-confere-ok">
 								<Icone nome="check" tamanho={14} cor="accentText" />

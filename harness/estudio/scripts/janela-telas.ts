@@ -401,6 +401,7 @@ try {
 
 	// pasta do template: a que não é template mostra o erro no campo; a válida troca a raiz, fecha as sessões e reabre a lista
 	await abrirConfig('pasta');
+	confere(await temId('config-pasta-escolher'), 'a pasta do template tem o botão "Escolher pasta" (o seletor de pastas do sistema), além do campo');
 	await app.getByTestId('config-pasta').fill('/tmp');
 	const erroDaPasta = await esperaTexto('Esta pasta não parece o template', 4000);
 	confere(!!erroDaPasta, 'uma pasta que não é o template mostra o erro no próprio campo');
@@ -435,6 +436,7 @@ try {
 		await dorme(500);
 		const invalida = await ate(async () => (await temP('não é uma pasta que existe')) || null, 4000);
 		confere(!!invalida, 'no passo da pasta, a pasta que não existe mostra o erro no campo (a ponte confere o disco)');
+		confere(await temIdP('uso-pasta-escolher'), 'no passo da pasta do primeiro uso também há "Escolher pasta"');
 		await primeiro.getByTestId('uso-pasta').fill('/tmp');
 		await ate(async () => (await temP('Esta pasta não parece o template')) || null, 4000);
 		confere(await temP('Esta pasta não parece o template'), 'uma pasta que não é o template diz o que falta');

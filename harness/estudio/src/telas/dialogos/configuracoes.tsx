@@ -6,7 +6,8 @@ import {Button} from '@gpuix/react/button';
 import {cor, espaco, raio, sombra} from '../../tema/tokens';
 import {anelDeFoco} from '../../tema/derivados';
 import {estilo} from '../../tema/estilo';
-import {Botao, Broto, CampoTexto, Caixa, Coluna, Icone, Interruptor, Linha, Segmentado, Select, Tag} from '../../componentes/base';
+import {Botao, Broto, Caixa, Coluna, Icone, Interruptor, Linha, Segmentado, Select, Tag} from '../../componentes/base';
+import {CampoDePasta} from '../../componentes/formulario/campo-de-pasta';
 import {TextoPx} from '../../componentes/moldura/pecas';
 import {CamadaDeDialogo} from './moldura-de-dialogo';
 import type {SecaoDeConfiguracoes} from '../ui';
@@ -333,7 +334,7 @@ function SecaoDaPasta({raiz, gravada, grava, validarPasta, sessoes}: {raiz: stri
 		<Coluna e={{gap: espaco[4]}} nome="Config.pasta">
 			<Campo rotulo="Pasta do template" descricao="A raiz do repositório: onde estão remotion.config.ts, src/videos/ e o harness. É nela que os vídeos nascem e que o pi trabalha.">
 				<Linha e={{alignItems: 'start', gap: espaco[2]}}>
-					<CampoTexto mono valor={texto} onMudar={setTexto} onEnviar={aplicar} icone="folder" erro={erro} largura={560} testId="config-pasta" ajuda={mudou && valida ? 'É um template. Falta só usar esta pasta.' : undefined} />
+					<CampoDePasta valor={texto} onMudar={setTexto} onEnviar={aplicar} erro={erro} largura={560} rotuloDoSeletor="Escolher esta pasta" testId="config-pasta" ajuda={mudou && valida ? 'É um template. Falta só usar esta pasta.' : undefined} />
 					<Botao familia="principal" desabilitado={!valida} carregando={aplicando} onClick={aplicar} testId="config-pasta-usar">{confirmando ? 'Interromper e trocar' : 'Usar esta pasta'}</Botao>
 				</Linha>
 			</Campo>
