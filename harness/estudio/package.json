@@ -12,7 +12,8 @@
     "tipos": "tsc --noEmit",
     "teste": "vitest run",
     "janela-telas": "bun scripts/janela-telas.ts",
-    "janela-real": "bun scripts/janela-real.ts"
+    "janela-real": "bun scripts/janela-real.ts",
+    "instalar": "bash scripts/instalar.sh"
   },
   "dependencies": {
     "@agentclientprotocol/sdk": "2.12.0",

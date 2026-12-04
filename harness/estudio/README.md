@@ -4,6 +4,18 @@ O app de desktop do harness de vídeos (`docs/harness/desenho.md`, `DESIGN.md`):
 ([GPUIX](https://gpuix.dev) 0.11), em Bun. Este pacote tem a base: tema, fontes, camada de estilo segura, as primitivas
 e a galeria de componentes. As telas (lateral, chat, painel do vídeo, feed) são compostos que entram em cima dela.
 
+## Instalar para usar
+
+```sh
+cd harness/estudio && bun run instalar   # confere ferramentas, login do pi e chaves; instala as dependências e o atalho no menu
+bun run instalar --verificar             # só diz o que falta
+bun run instalar --remover               # tira o atalho e o lançador (não toca no repositório nem nas chaves)
+```
+
+O atalho "Estúdio de vídeos" abre o app com a ponte real (`ESTUDIO_PONTE=real`) a partir deste repositório, pelo lançador
+`~/.local/bin/estudio-de-videos`, que guarda o PATH achado na instalação (o menu não herda o do terminal). O log de cada
+abertura fica em `~/.local/state/video-harness/estudio.log`. Mudou o repositório de lugar ou trocou de Node: rode de novo.
+
 ## Como rodar
 
 ```sh
