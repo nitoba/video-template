@@ -1,7 +1,7 @@
 // Prova com o arquivo de verdade (out/prova-direcao.mp4, só leitura): sondar, seek exato, ritmo de 30 fps e erro de
 // arquivo cortado. Pula sozinho onde não há ffmpeg ou o arquivo (um clone sem renders).
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync, statSync, truncateSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, statSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -26,6 +26,38 @@ describe("contas do decodificador", () => {
     expect(inicioDoQuadro(126, 30)).toBeCloseTo(4.1833, 4);
     expect(inicioDoQuadro(126, 30)).toBeLessThan(126 / 30);
     expect(inicioDoQuadro(126, 30)).toBeGreaterThan(125 / 30);
+  });
+});
+
+describe.skipIf(process.platform === "win32")("decodificador com um ffmpeg que atrasa", () => {
+  it("com a fila vazia, o laço cede ao event loop: o quadro atrasado chega e os timers do app continuam rodando", async () => {
+    // Um ffmpeg de mentira: 2 quadros 16x16 BGRA, 300 ms parado (a fila esvazia), mais 2 quadros. Antes, a fila vazia girava só em
+    // microtarefas: o pipe nunca era lido de novo e o app congelava com 100% de CPU.
+    const bin = join(dir, "bin-lento");
+    mkdirSync(bin, { recursive: true });
+    const falso = join(bin, "ffmpeg");
+    writeFileSync(falso, "#!/bin/sh\nhead -c 2048 /dev/zero\nsleep 0.3\nhead -c 2048 /dev/zero\n");
+    chmodSync(falso, 0o755);
+    const info: InfoDoVideo = { largura: 16, altura: 16, fps: 30, fpsExato: "30/1", quadros: 4, duracao: 4 / 30, temAudio: false };
+    const pathAntes = process.env.PATH;
+    process.env.PATH = `${bin}:${pathAntes ?? ""}`;
+    const quadros: number[] = [];
+    let tiques = 0;
+    const relogio = setInterval(() => tiques++, 20);
+    try {
+      const fim = new Promise<number>((ok, falha) => {
+        const d = new Decodificador(falso, info, { aoQuadro: (_b, q) => quadros.push(q), aoErro: falha, aoFim: ok });
+        void d.tocar(0);
+      });
+      await Promise.race([fim, new Promise((_, falha) => setTimeout(() => falha(new Error("o laço não cedeu: os quadros depois da pausa nunca chegaram")), 3000))]);
+    } finally {
+      clearInterval(relogio);
+      process.env.PATH = pathAntes;
+    }
+    // o relógio segue: o quadro que chegou atrasado pode ser descartado, mas o vídeo vai até o fim
+    expect(quadros.slice(0, 2)).toEqual([0, 1]);
+    expect(quadros.at(-1)).toBe(3);
+    expect(tiques).toBeGreaterThanOrEqual(5);
   });
 });
 

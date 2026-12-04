@@ -25,7 +25,7 @@ export interface ParadaNaConversaProps {
 
 const TITULOS: Record<string, {titulo: string; aprovar: string}> = {
 	tratamento: {titulo: 'Aprovar o tratamento?', aprovar: 'Aprovar tratamento'},
-	telas: {titulo: 'Os servidores do produto estão no ar?', aprovar: 'Confirmar telas'},
+	telas: {titulo: 'Confirmar as telas?', aprovar: 'Confirmar telas'},
 	prova: {titulo: 'Aprovar a prova?', aprovar: 'Aprovar prova'},
 	narracao: {titulo: 'Gerar a narração?', aprovar: 'Aprovar custo'},
 	completo: {titulo: 'Aprovar o vídeo completo?', aprovar: 'Aprovar vídeo'},
@@ -33,7 +33,7 @@ const TITULOS: Record<string, {titulo: string; aprovar: string}> = {
 
 const FRASES: Record<string, {aprovada: string; mudanca: string; vencido: string}> = {
 	tratamento: {aprovada: 'Tratamento aprovado por você', mudanca: 'Você pediu mudança no tratamento', vencido: 'O tratamento mudou depois que você aprovou'},
-	telas: {aprovada: 'Servidores confirmados por você', mudanca: 'Você pediu mudança nas telas', vencido: 'As telas mudaram depois que você confirmou'},
+	telas: {aprovada: 'Telas confirmadas por você', mudanca: 'Você pediu mudança nas telas', vencido: 'As telas mudaram depois que você confirmou'},
 	prova: {aprovada: 'Prova aprovada por você', mudanca: 'Você pediu mudança na prova', vencido: 'A prova mudou depois que você aprovou'},
 	narracao: {aprovada: 'Custo da narração aprovado por você', mudanca: 'Você pediu mudança na narração', vencido: 'A narração mudou depois que você aprovou'},
 	completo: {aprovada: 'Vídeo completo aprovado por você', mudanca: 'Você pediu mudança no vídeo completo', vencido: 'O vídeo completo mudou depois que você aprovou'},

@@ -6,7 +6,7 @@ import {artefatoDe} from './artefatos';
 import type {Autor} from './esquemas';
 import {alcanceDaFase, pendentesDa, textoDoComentario, type Estado} from './estado';
 import {ehLegado} from './estado';
-import {usarFerramenta, type Resultado} from './ferramentas';
+import {RODADAS_DE_REVISAO, usarFerramenta, type Resultado} from './ferramentas';
 import {agente, ATE_A_PROVA, ATE_O_COMPLETO, escrever, executorFalso, gravarHistorico, humano, limparRaizes, raizDeTeste, revisor, type Passo} from './fixtures';
 import {carregar, ler, RAIZ_PADRAO} from './historico';
 import {agenteDoTerminal} from './autores';
@@ -303,6 +303,22 @@ describe('revisao_pedir: roda o papel como um processo à parte', () => {
 		// quem publicou o render já os leu: o próximo video_estado não os repete
 		expect(pendentesDa(m.estado(), 's1')).toEqual([]);
 		expect(m.estado().comentarios.filter((c) => c.entregue)).toHaveLength(2);
+	});
+
+	it(`depois de ${RODADAS_DE_REVISAO} rodadas com refazer, manda levar o que sobrou à pessoa no portão, em vez de renderizar e revisar de novo`, async () => {
+		const executar = registrar([achadoAlto]);
+		const m = mundo(ATE_O_COMPLETO, renderFalso());
+		const comRevisorDe = (nome: string) => usarFerramenta(nome, {}, {slug: 'x', autor: agente, deps: {...m.deps, executar}});
+		const rodadas: string[] = [];
+		for (let i = 0; i < RODADAS_DE_REVISAO; i++) {
+			ok(await m.usar('render', {alcance: 'completo'}));
+			rodadas.push(ok(await comRevisorDe('revisao_pedir')).texto);
+		}
+		expect(rodadas[0]).toMatch(/Corrija o que for ✗/);
+		expect(rodadas.at(-1)).toMatch(new RegExp(`rodada ${RODADAS_DE_REVISAO} de revisão do completo, o teto. Não renderize nem peça outra revisão`));
+		expect(rodadas.at(-1)).toMatch(/portao_pedir/);
+		// e o portão, com a revisão (refazer) do render vigente, aceita o pedido
+		ok(await m.usar('portao_pedir', {fase: 'completo', resumo: 'Ficou um achado para você decidir.'}));
 	});
 
 	it('um render novo que chega enquanto o revisor julga: o veredito é recusado e nada entra no feed', async () => {

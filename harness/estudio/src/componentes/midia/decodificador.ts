@@ -300,8 +300,12 @@ export class Decodificador {
           this.pausar();
           break;
         } else {
+          // Fila vazia: o próximo quadro só chega num evento do pipe, que roda fora das microtarefas. Ceder só por
+          // `await Promise.resolve()` (o fim do laço) nunca o deixa chegar e o laço gira para sempre com o app congelado.
           this.estatistica.vazios++;
           proc.stdout!.resume();
+          await esperar(1);
+          continue;
         }
         // O setTimeout acorda até 0,4 ms antes: dorme até 1 ms antes e cede o laço até a hora, senão perde ~4% dos quadros.
         const falta = proximo - performance.now() - 1;

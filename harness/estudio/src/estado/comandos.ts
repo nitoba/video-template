@@ -145,13 +145,15 @@ export function criarComandos(ponte: Ponte, store: Store): Comandos {
 		return r.ok ? r.sessao : undefined;
 	}
 
+	function abrirVideo(slug: string) {
+		store.despachar({tipo: 'local_carregando', slug});
+		void ponte.enviar({tipo: 'assinar', slug}).then((r) => {
+			if (!r.ok) store.despachar({tipo: 'local_erro_de_carga', slug, erro: r.erro});
+		});
+	}
+
 	return {
-		abrirVideo(slug) {
-			store.despachar({tipo: 'local_carregando', slug});
-			void ponte.enviar({tipo: 'assinar', slug}).then((r) => {
-				if (!r.ok) store.despachar({tipo: 'local_erro_de_carga', slug, erro: r.erro});
-			});
-		},
+		abrirVideo,
 		listar: () => enviarAcao({tipo: 'listar'}),
 		enviar(slug, texto, quando = 'agora') {
 			void garantirSessao(slug).then((sessao) => {
@@ -224,7 +226,9 @@ export function criarComandos(ponte: Ponte, store: Store): Comandos {
 				narracao: v.narracao,
 				pedido: `Novo vídeo: ${v.titulo} (marca ${v.marca}, estilo ${v.estilo}, ${v.vertical ? 'vertical' : 'horizontal'}, ${v.narracao ? 'com' : 'sem'} narração)`,
 			});
-			if (r.ok && r.slug) store.despachar({tipo: 'local_carregando', slug: r.slug});
+			// Assina já: a sessão nova manda eventos do agente antes desta resposta, e eles criam o vídeo no modelo; a tela, vendo-o
+			// lá, não pediria o snapshot, e sem snapshot a ponte não vigia o histórico (a fase e o chat ficariam parados).
+			if (r.ok && r.slug) abrirVideo(r.slug);
 			return r;
 		},
 	};

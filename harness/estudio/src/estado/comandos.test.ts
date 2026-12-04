@@ -104,7 +104,21 @@ describe('comandos: o erro que a ponte devolve chega à pessoa', () => {
 				narracao: false,
 				pedido: 'Novo vídeo: Reel de alertas (marca pectrace, estilo luz, vertical, sem narração)',
 			},
+			{tipo: 'assinar', slug: 'reel'},
 		]);
+	});
+
+	it('criarVideo assina o vídeo novo mesmo quando a sessão já mandou eventos dele antes da resposta (senão a fase e o chat ficam parados)', async () => {
+		const store = criarStore();
+		const {ponte, enviadas} = ponteDe((a) => {
+			if (a.tipo !== 'video_novo') return {ok: true};
+			// a ponte real abre a sessão e começa o turno antes de responder: o vídeo já existe no modelo, sem snapshot
+			store.despachar({tipo: 'sessao', slug: 'reel', sessao: 's1', modelo: {provedor: 'anthropic', id: 'claude-opus-5-5'}, viva: true} as Mensagem);
+			return {ok: true, slug: 'reel', sessao: 's1'};
+		});
+		await criarComandos(ponte, store).criarVideo({titulo: 'Reel', slug: 'reel', marca: 'pectrace', estilo: 'papel', vertical: false, narracao: true});
+		expect(store.ler().abertos.reel).toBeDefined();
+		expect(enviadas.at(-1)).toEqual({tipo: 'assinar', slug: 'reel'});
 	});
 
 	it('toda ação do contrato tem um título de falha (não sobra "undefined" na faixa)', () => {

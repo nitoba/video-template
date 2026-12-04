@@ -19,7 +19,7 @@ const TIPO_DA_ENTRADA = 'video-harness';
 const FERRAMENTAS_DE_LEITURA = new Set(['read', 'grep', 'find', 'ls']);
 
 const PREAMBULO = `# Harness de vídeos
-Você trabalha num vídeo deste template pelas ferramentas do harness (video_estado, portao_pedir, render, conferir...). Comece cada turno com video_estado: ele traz o contexto da fase e os comentários novos. Siga as fases na ordem. Só o humano aprova: peça com portao_pedir e termine o turno. Não edite historico.jsonl nem ANDAMENTO.md, e não rode render, narrar, conferir ou audio pelo bash: há uma ferramenta para cada um.`;
+Você trabalha num vídeo deste template pelas ferramentas do harness (video_estado, portao_pedir, render, conferir...). Comece cada turno com video_estado: ele traz o contexto da fase e os comentários novos. Siga as fases na ordem. Só o humano aprova: peça com portao_pedir e termine o turno. Não edite historico.jsonl nem ANDAMENTO.md, e não rode render, narrar, conferir ou audio pelo bash: há uma ferramenta para cada um. Escreva para a pessoa sempre em português do Brasil, inclusive as frases curtas entre uma ferramenta e outra.`;
 
 const SEM_VIDEO = 'Nenhum vídeo nesta sessão: crie um com video_criar (peça o briefing a quem pediu antes) ou abra um com /video continuar <slug>. Sem vídeo, o write e o edit ficam barrados.';
 

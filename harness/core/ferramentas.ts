@@ -459,6 +459,9 @@ const AchadoDaRevisao = Type.Object(
 	{additionalProperties: false},
 );
 
+/** Quantas revisões de contexto limpo um alcance recebe antes de o que sobrar ir para a pessoa decidir no portão. */
+export const RODADAS_DE_REVISAO = 2;
+
 const revisaoPedir = definir({
 	nome: 'revisao_pedir',
 	descricao:
@@ -483,8 +486,14 @@ const revisaoPedir = definir({
 		const minha = depois.itens[item]?.sessao === sessaoId(ctx.autor);
 		if (minha) for (const c of achados) ctx.anexar({tipo: 'comentario_entregue', comentario: c.seq, sessao: sessaoId(ctx.autor)});
 		const linhas = achados.map((c) => `- #${c.seq}: ${textoDoComentario(c)}`);
+		// Cada revisor abre de contexto limpo e sempre acha o que mudar: sem um teto, corrigir, renderizar e revisar de novo não termina.
+		const rodada = Object.keys(depois.itens).filter((id) => id.startsWith('revisao-') && depois.itens[itemDoRender(alcance, Number(id.slice('revisao-'.length)))]).length;
+		const proximoPasso =
+			revisao.veredito === 'refazer' && rodada >= RODADAS_DE_REVISAO
+				? `Esta foi a rodada ${rodada} de revisão do ${alcance}, o teto. Não renderize nem peça outra revisão: responda a cada comentário com comentario_resolver (o que fica para depois, diga que fica) e peça a aprovação com portao_pedir, listando no resumo os achados que a pessoa precisa decidir.`
+				: 'Corrija o que for ✗ e responda a cada comentário com comentario_resolver; um render novo pede outra revisão.';
 		return {
-			texto: `Revisão ${revisao.seq} do render ${render.seq}: ${revisao.veredito}, ${uma(achados.length, 'achado', 'achados')}.${achados.length ? `\n${linhas.join('\n')}` : ''}\n${minha ? 'Corrija o que for ✗ e responda a cada comentário com comentario_resolver; um render novo pede outra revisão.' : `Os achados foram para a sessão que publicou o render (${depois.itens[item]?.sessao}); ela os recebe no próximo video_estado.`}`,
+			texto: `Revisão ${revisao.seq} do render ${render.seq}: ${revisao.veredito}, ${uma(achados.length, 'achado', 'achados')}.${achados.length ? `\n${linhas.join('\n')}` : ''}\n${minha ? proximoPasso : `Os achados foram para a sessão que publicou o render (${depois.itens[item]?.sessao}); ela os recebe no próximo video_estado.`}`,
 			dados: {revisao: revisao.seq, veredito: revisao.veredito, achados: achados.map((c) => ({comentario: c.seq, texto: c.texto, ...(c.revisao && {gravidade: c.revisao.gravidade})})), resposta: r.resposta},
 		};
 	},

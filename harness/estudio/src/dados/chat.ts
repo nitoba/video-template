@@ -67,7 +67,7 @@ export const PARADA_CUSTO = {
 } as const;
 export const PARADA_CONFIRMACAO = {
   fase: "telas",
-  titulo: "Os servidores do produto estão no ar?",
+  titulo: "Confirmar as telas?",
   descricao: "O pi vai abrir o painel do produto e capturar 6 telas. Faça login no painel antes de confirmar.",
 } as const;
 export const PARADA_VENCIDA = {

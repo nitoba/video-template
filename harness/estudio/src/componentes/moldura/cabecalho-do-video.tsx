@@ -210,7 +210,7 @@ function AvisoDeAprovacaoVencida({ artefato, de, para, onVerDiferenca }: { artef
     <Linha e={{ alignItems: "center", gap: espaco[2], paddingTop: 6, paddingBottom: 6, paddingLeft: 10, paddingRight: espaco[1], backgroundColor: cor.warnBg, borderRadius: raio.md }} nome="CabecalhoDoVideo.vencido" testId="cabecalho-aprovacao-vencida">
       <Icone nome="triangle-alert" tamanho={14} cor="warnText" />
       <Caixa e={{ flexGrow: 1, minWidth: 0 }}>
-        <TextoPx tamanho={13} linha={15} cor="warnText" truncar>{`O ${artefato} mudou depois que você aprovou (${de} → ${para}). Nada foi bloqueado.`}</TextoPx>
+        <TextoPx tamanho={13} linha={15} cor="warnText" truncar>{`Mudou depois da sua aprovação: ${artefato} (${de} → ${para}). Nada foi bloqueado.`}</TextoPx>
       </Caixa>
       <Acao rotulo="Ver diferença" corDoRotulo="warnText" onClick={onVerDiferenca} />
     </Linha>

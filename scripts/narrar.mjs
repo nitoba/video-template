@@ -87,5 +87,6 @@ const graph = [
 args.push('-filter_complex', graph, '-map', '[outa]', '-ar', '48000', '-c:a', 'pcm_s16le', OUT);
 if (stems) args.push('-map', '[vo2]', '-ar', '48000', resolve(root, 'out', `${slug}-stem-voz.wav`), '-map', '[m2]', '-ar', '48000', resolve(root, 'out', `${slug}-stem-trilha.wav`));
 run('ffmpeg', args);
-run('ffmpeg', ['-v', 'error', '-y', '-i', resolve(root, 'out', `${slug}.mp4`), '-i', OUT, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '256k', '-shortest', '-movflags', '+faststart', resolve(root, 'out', `${slug}-narrado.mp4`)]);
+// `apad` completa o áudio com silêncio: o AAC sai uns quadros mais curto e, sem ele, o `-shortest` cortaria o fim da imagem.
+run('ffmpeg', ['-v', 'error', '-y', '-i', resolve(root, 'out', `${slug}.mp4`), '-i', OUT, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-af', 'apad', '-c:a', 'aac', '-b:a', '256k', '-shortest', '-movflags', '+faststart', resolve(root, 'out', `${slug}-narrado.mp4`)]);
 console.log(`out/${slug}-narrado.mp4 pronto`);
