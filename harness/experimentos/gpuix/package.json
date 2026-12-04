@@ -1,0 +1,11 @@
+{
+  "name": "estudio-gpuix-spike",
+  "private": true,
+  "type": "module",
+  "description": "Spike descartavel: o GPUIX aguenta o Estudio? Ver README.md.",
+  "dependencies": {
+    "@gpuix/native": "0.11.0",
+    "@gpuix/react": "0.11.0",
+    "react": "19.3.1"
+  }
+}

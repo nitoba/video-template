@@ -1,0 +1,58 @@
+{
+  "formato": "bgra",
+  "cenario": "seek",
+  "seeks": [
+    {
+      "alvoS": 2,
+      "quadroEsperado": 60,
+      "ate1oQuadroProntoMs": 145.31261300000006,
+      "ate1oQuadroExibidoMs": 147.96687700000007,
+      "vsReferenciaExata": {
+        "iguais": true,
+        "maxDif": 0,
+        "mediaDif": 0
+      },
+      "exibidosEm1s": 39,
+      "posAposS": 3.2666666666666666
+    },
+    {
+      "alvoS": 9,
+      "quadroEsperado": 270,
+      "ate1oQuadroProntoMs": 191.10068300000012,
+      "ate1oQuadroExibidoMs": 191.942583,
+      "vsReferenciaExata": {
+        "iguais": true,
+        "maxDif": 0,
+        "mediaDif": 0
+      },
+      "exibidosEm1s": 46,
+      "posAposS": 10.5
+    },
+    {
+      "alvoS": 15.5,
+      "quadroEsperado": 465,
+      "ate1oQuadroProntoMs": 100.53731599999992,
+      "ate1oQuadroExibidoMs": 101.25907900000038,
+      "vsReferenciaExata": {
+        "iguais": true,
+        "maxDif": 0,
+        "mediaDif": 0
+      },
+      "exibidosEm1s": 46,
+      "posAposS": 17
+    },
+    {
+      "alvoS": 0.5,
+      "quadroEsperado": 15,
+      "ate1oQuadroProntoMs": 117.92186500000025,
+      "ate1oQuadroExibidoMs": 118.74224400000003,
+      "vsReferenciaExata": {
+        "iguais": true,
+        "maxDif": 0,
+        "mediaDif": 0
+      },
+      "exibidosEm1s": 38,
+      "posAposS": 1.7333333333333334
+    }
+  ]
+}

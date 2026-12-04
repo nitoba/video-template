@@ -1,0 +1,14 @@
+{
+	"fps": 30,
+	"width": 1920,
+	"height": 1080,
+	"bpm": 100,
+	"beat": 18,
+	"scenes": [{"id": "__SLUG__", "duration": 300}],
+	"transitions": [],
+	"marks": {
+		"inicio": 0,
+		"claro": 9,
+		"fecho": 16.67
+	}
+}

@@ -1,0 +1,75 @@
+{
+  "irmaos": {
+    "passos": [
+      {
+        "nome": "desce 8x sobre a lateral (130,300)",
+        "antes": "msgs=5000 lateral.y=0 conversa.y=0 faixa=- externo.y=0 sel=0",
+        "depois": "msgs=5000 lateral.y=-480 conversa.y=0 faixa=- externo.y=0 sel=0"
+      },
+      {
+        "nome": "sobe 8x sobre a lateral (130,300)",
+        "antes": "msgs=5000 lateral.y=-480 conversa.y=0 faixa=- externo.y=0 sel=0",
+        "depois": "msgs=5000 lateral.y=0 conversa.y=0 faixa=- externo.y=0 sel=0"
+      },
+      {
+        "nome": "desce 8x sobre a conversa (630,300)",
+        "antes": "msgs=5000 lateral.y=0 conversa.y=0 faixa=- externo.y=0 sel=0",
+        "depois": "msgs=5000 lateral.y=0 conversa.y=0 faixa=6-16 externo.y=0 sel=0"
+      },
+      {
+        "nome": "sobe 8x sobre a conversa (630,300)",
+        "antes": "msgs=5000 lateral.y=0 conversa.y=0 faixa=6-16 externo.y=0 sel=0",
+        "depois": "msgs=5000 lateral.y=0 conversa.y=0 faixa=1-11 externo.y=0 sel=0"
+      },
+      {
+        "nome": "clica na conversa 5 da lateral",
+        "antes": "msgs=5000 lateral.y=0 conversa.y=0 faixa=1-11 externo.y=0 sel=0",
+        "depois": "msgs=5000 lateral.y=0 conversa.y=0 faixa=1-11 externo.y=0 sel=5"
+      },
+      {
+        "nome": "compositor: fill acentos + enter",
+        "antes": "msgs=5000 lateral.y=0 conversa.y=0 faixa=1-11 externo.y=0 sel=5",
+        "depois": "msgs=5001 lateral.y=0 conversa.y=0 faixa=1-11 externo.y=0 sel=5"
+      }
+    ],
+    "ate1aLeituraMs": 545.452433,
+    "rssMB": [
+      297.15625
+    ],
+    "textoApareceu": 1
+  },
+  "lista-simples": {
+    "passos": [
+      {
+        "nome": "desce 8x sobre a lateral (130,300)",
+        "antes": "msgs=5000 lateral.y=0 conversa.y=0 faixa=- externo.y=0 sel=0",
+        "depois": "msgs=5000 lateral.y=-480 conversa.y=0 faixa=- externo.y=0 sel=0"
+      },
+      {
+        "nome": "sobe 8x sobre a lateral (130,300)",
+        "antes": "msgs=5000 lateral.y=-480 conversa.y=0 faixa=- externo.y=0 sel=0",
+        "depois": "msgs=5000 lateral.y=0 conversa.y=0 faixa=- externo.y=0 sel=0"
+      },
+      {
+        "nome": "desce 8x sobre a conversa (630,300)",
+        "antes": "msgs=5000 lateral.y=0 conversa.y=0 faixa=- externo.y=0 sel=0",
+        "depois": "msgs=5000 lateral.y=0 conversa.y=-480 faixa=- externo.y=0 sel=0"
+      },
+      {
+        "nome": "sobe 8x sobre a conversa (630,300)",
+        "antes": "msgs=5000 lateral.y=0 conversa.y=-480 faixa=- externo.y=0 sel=0",
+        "depois": "msgs=5000 lateral.y=0 conversa.y=0 faixa=- externo.y=0 sel=0"
+      },
+      {
+        "nome": "clica na conversa 5 da lateral",
+        "antes": "msgs=5000 lateral.y=0 conversa.y=0 faixa=- externo.y=0 sel=0",
+        "depois": "msgs=5000 lateral.y=0 conversa.y=0 faixa=- externo.y=0 sel=5"
+      }
+    ],
+    "ate1aLeituraMs": 1279.4209260000007,
+    "rssMB": [
+      552.75390625
+    ],
+    "erro": "Error: Timed out after 2 seconds waiting for the GPUI key command"
+  }
+}

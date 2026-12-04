@@ -8,7 +8,13 @@ description: Captura telas reais de um sistema web (Chrome DevTools em escala 2)
 Detalhes e o porquê: `docs/guia-de-producao.md`, seção 4. Nunca redesenhe uma página inteira a partir do
 código quando dá para capturar a real.
 
-1. Peça para a pessoa subir só a API e o frontend necessário, e para estar logada no Chrome.
+1. Peça para a pessoa subir só a API e o frontend necessário, e para estar logada no Chrome. (Na ferramenta
+   `tela_capturar` do harness a pessoa só precisa subir os servidores: se houver login do produto em
+   `~/.config/video-harness/produto.json`, a ferramenta entra sozinha; não leia esse arquivo.) O sistema tem
+   dezenas de certificadoras (Agrotrace e Pectrace) e cada tela só existe na que a tem: **informe `certificadora`
+   (nome exato ou slug) em cada captura do plano**; a ferramenta troca de certificadora quando preciso, lê o
+   código de verificação por e-mail no Mailpit local e deixa a interface em português. O app autenticador ela
+   não resolve: nesse caso peça à pessoa que entre pelo Estúdio.
 2. Carregue as ferramentas do MCP `chrome-devtools` numa chamada só (`list_pages`, `new_page`, `emulate`,
    `evaluate_script`, `take_screenshot`, `close_page`).
 3. `new_page` em segundo plano; `emulate` com `viewport: "1440x900x2"` (ou `"1680x1050x2"` se a navbar

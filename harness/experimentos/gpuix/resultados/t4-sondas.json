@@ -1,0 +1,23 @@
+{
+  "controle (nada)": "aceito",
+  "degrade 2 paradas": "aceito",
+  "degrade 3 paradas": "REJEITADO: Error: Batch op 10 setStyle parse error: data did not match any variant of untagged enum BackgroundValue at line 1 column 205",
+  "radial-gradient objeto": "REJEITADO: Error: Batch op 10 setStyle parse error: data did not match any variant of untagged enum BackgroundValue at line 1 column 162",
+  "background string CSS linear-gradient": "aceito",
+  "backgroundColor invalido": "aceito",
+  "backdropFilter blur": "aceito",
+  "filter blur": "aceito",
+  "transform rotate": "aceito",
+  "zIndex": "aceito",
+  "mixBlendMode": "aceito",
+  "boxShadow string CSS": "REJEITADO: Error: Batch op 10 setStyle parse error: data did not match any variant of untagged enum BoxShadowValues at line 1 column 82",
+  "borderTopColor (cor por lado)": "aceito",
+  "transition (CSS)": "aceito",
+  "text letterSpacing": "aceito",
+  "text fontStyle italic": "aceito",
+  "text textShadow": "aceito",
+  "text textTransform": "aceito",
+  "clipPath": "aceito",
+  "overflow hidden + radius": "aceito",
+  "padding string CSS": "REJEITADO: Error: Batch op 10 setStyle parse error: invalid type: string \"4px 8px\", expected f64 at line 1 column 71"
+}

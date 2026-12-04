@@ -41,7 +41,8 @@ Tire do pedido o que já veio e pergunte, numa mensagem só, o que faltar desta 
 
 - **Obrigatório:** a feature (card, branch ou descrição) e o repositório do produto; a marca (`src/brands/`:
   agrotrace, pectrace ou nova); narração sim ou não.
-- **Com padrão, se não disserem:** público (cliente final), duração (cerca de 60 s; prova de 15 a 20 s), formato
+- **Com padrão, se não disserem:** estilo (`papel`; `luz` para assunto sem tela de produto ou história de tempo e
+  estado, guia, "Estilos"), público (cliente final), duração (cerca de 60 s; prova de 15 a 20 s), formato
   (horizontal 1920×1080, com recortes vertical e quadrado depois), onde estão os dados (banco local de leitura).
 - **Quando houver:** siglas da feature e como se falam (a voz soletra maiúsculas: RAT → "ráti"); o que a pessoa
   quer que apareça de qualquer jeito.
@@ -52,10 +53,10 @@ Diga quais padrões você aplicou.
 
 ```bash
 bun install
-bun run novo <slug> --marca <agrotrace|pectrace> --titulo "Título" [--vertical]
+bun run novo <slug> --marca <agrotrace|pectrace|checkwork> --titulo "Título" [--estilo papel|luz] [--vertical]
 ```
 
-Isso copia `src/videos/_modelo/` para `src/videos/<slug>/`, registra a composição e gera a trilha inicial. O
+Isso copia o molde do estilo (`src/videos/_modelo/` ou `_modelo-luz/`) para `src/videos/<slug>/`, registra a composição e gera a trilha inicial. O
 modelo traz só a direção visual ligada (papel da marca, tema de movimento, legendas) e uma cena-exemplo: **não há
 estrutura pronta**. As cenas saem do tratamento aprovado, montadas com o kit e as receitas do catálogo do guia.
 Preencha o briefing no `ANDAMENTO.md`.
@@ -130,7 +131,7 @@ fala passar muito da janela. Só então construa as cenas.
    linha do relatório: "planejado, porque..." ou corrija. Use os tempos do relatório em `bun run folha` para olhar
    cada achado.
 5. Revisão final por um subagente de contexto limpo (guia, seção 10): MP4, quadros a cada 0,5 s, tratamento,
-   roteiro, relatório do `conferir` e as regras, sem o histórico. Corrija o que ele marcar com ✗.
+   roteiro, relatório do `conferir` e as regras, sem o histórico. Corrija o que ele marcar com ✗. No harness, é `revisao_pedir`.
 6. Folha de contato do MP4 final, entrega dos arquivos e um resumo do que é real e do que é ilustrativo.
 7. Registre no `ANDAMENTO.md` as decisões, os dados usados e as rodadas de correção; marque a fase como entregue.
 8. Acrescente o vídeo à tabela "Estruturas já usadas" do guia (forma, abertura e fecho).

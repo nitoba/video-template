@@ -1,0 +1,128 @@
+import {definirSecao} from '../secao';
+import {TelaDeCenario} from './_telas';
+
+const TAMANHO = {largura: 1440, altura: 900, grupo: 'Telas'} as const;
+
+export default [
+	definirSecao({
+		...TAMANHO,
+		id: 'tela-novo-video',
+		titulo: '3.1 Novo vídeo',
+		ordem: 85,
+		descricao: 'Só o título é obrigatório; o resto nasce com os padrões do template.',
+		Conteudo: () => <TelaDeCenario cenario="padrao" ui={{dialogo: {tipo: 'novo'}}} inicialDoNovo={{titulo: 'Exportação em lote de atendimentos para a JBS'}} />,
+	}),
+	definirSecao({
+		...TAMANHO,
+		id: 'tela-novo-video-slug-existente',
+		titulo: '3.2 Novo vídeo · slug que já existe',
+		ordem: 85,
+		Conteudo: () => <TelaDeCenario cenario="padrao" ui={{dialogo: {tipo: 'novo'}}} inicialDoNovo={{titulo: 'Validação de atendimentos', slug: 'validacao-atendimentos'}} />,
+	}),
+	definirSecao({
+		...TAMANHO,
+		id: 'tela-novo-video-erro',
+		titulo: '3.2 Novo vídeo · o bun run novo falhou',
+		ordem: 85,
+		Conteudo: () => <TelaDeCenario cenario="padrao" ui={{dialogo: {tipo: 'novo'}}} inicialDoNovo={{titulo: 'Alertas por e-mail', marca: 'pectrace', erro: 'bun run novo falhou: a marca pectrace não está em src/brands/index.ts. Registre a marca ou escolha outra, e crie de novo.'}} />,
+	}),
+	definirSecao({
+		...TAMANHO,
+		id: 'tela-paleta',
+		titulo: '4.1 Paleta Ctrl K',
+		ordem: 86,
+		descricao: 'Busca vídeos e comandos do humano num só campo.',
+		Conteudo: () => <TelaDeCenario cenario="padrao" ui={{paleta: true}} />,
+	}),
+	definirSecao({
+		...TAMANHO,
+		id: 'tela-paleta-digitando',
+		titulo: '4.2 Paleta · digitando',
+		ordem: 86,
+		Conteudo: () => <TelaDeCenario cenario="padrao" ui={{paleta: true}} inicialDaPaleta={{busca: 'apro'}} />,
+	}),
+	definirSecao({
+		...TAMANHO,
+		id: 'tela-paleta-sem-resultado',
+		titulo: '4.2 Paleta · sem resultado',
+		ordem: 86,
+		Conteudo: () => <TelaDeCenario cenario="padrao" ui={{paleta: true}} inicialDaPaleta={{busca: 'exportacao csv'}} />,
+	}),
+	definirSecao({
+		...TAMANHO,
+		id: 'tela-paleta-apagados',
+		titulo: '4.2 Paleta · comandos que não valem agora',
+		ordem: 86,
+		Conteudo: () => <TelaDeCenario cenario="legado" ui={{paleta: true}} />,
+	}),
+	definirSecao({
+		...TAMANHO,
+		id: 'tela-configuracoes',
+		titulo: '7.1 Configurações · modelos',
+		ordem: 87,
+		Conteudo: () => <TelaDeCenario cenario="padrao" ui={{dialogo: {tipo: 'configuracoes', secao: 'modelos'}}} salvoInicial />,
+	}),
+	definirSecao({
+		...TAMANHO,
+		id: 'tela-configuracoes-narracao',
+		titulo: '7.2 Configurações · narração',
+		ordem: 87,
+		Conteudo: () => <TelaDeCenario cenario="padrao" ui={{dialogo: {tipo: 'configuracoes', secao: 'narracao'}}} salvoInicial />,
+	}),
+	definirSecao({
+		...TAMANHO,
+		id: 'tela-configuracoes-navegador',
+		titulo: '7.2 Configurações · navegador de captura',
+		ordem: 87,
+		Conteudo: () => <TelaDeCenario cenario="padrao" ui={{dialogo: {tipo: 'configuracoes', secao: 'navegador'}}} salvoInicial />,
+	}),
+	definirSecao({
+		...TAMANHO,
+		id: 'tela-configuracoes-pasta',
+		titulo: '7.3 Configurações · pasta do template',
+		ordem: 87,
+		Conteudo: () => <TelaDeCenario cenario="padrao" ui={{dialogo: {tipo: 'configuracoes', secao: 'pasta'}}} />,
+	}),
+	definirSecao({
+		...TAMANHO,
+		id: 'tela-configuracoes-aparencia',
+		titulo: '7.2 Configurações · aparência',
+		ordem: 87,
+		Conteudo: () => <TelaDeCenario cenario="padrao" ui={{dialogo: {tipo: 'configuracoes', secao: 'aparencia'}}} salvoInicial />,
+	}),
+	definirSecao({
+		...TAMANHO,
+		id: 'tela-primeiro-uso',
+		titulo: '5.1 Primeiro uso',
+		ordem: 88,
+		Conteudo: () => <TelaDeCenario cenario="vazio" ui={{primeiroUso: true}} />,
+	}),
+	definirSecao({
+		...TAMANHO,
+		id: 'tela-primeiro-uso-encontrado',
+		titulo: '5.2 Primeiro uso · login encontrado no pi',
+		ordem: 88,
+		Conteudo: () => <TelaDeCenario cenario="vazio" ui={{primeiroUso: true}} situacaoDoPrimeiroUso="encontrado" />,
+	}),
+	definirSecao({
+		...TAMANHO,
+		id: 'tela-primeiro-uso-sem-pi',
+		titulo: '5.3 Primeiro uso · pi não encontrado',
+		ordem: 88,
+		Conteudo: () => <TelaDeCenario cenario="vazio" ui={{primeiroUso: true}} situacaoDoPrimeiroUso="naoEncontrado" />,
+	}),
+	definirSecao({
+		...TAMANHO,
+		id: 'tela-primeiro-uso-modelo',
+		titulo: '5.4 Primeiro uso · modelo padrão',
+		ordem: 88,
+		Conteudo: () => <TelaDeCenario cenario="vazio" ui={{primeiroUso: true}} situacaoDoPrimeiroUso="encontrado" passoDoPrimeiroUso={2} />,
+	}),
+	definirSecao({
+		...TAMANHO,
+		id: 'tela-primeiro-uso-pasta',
+		titulo: '5.5 Primeiro uso · pasta do template',
+		ordem: 88,
+		Conteudo: () => <TelaDeCenario cenario="vazio" ui={{primeiroUso: true}} situacaoDoPrimeiroUso="encontrado" passoDoPrimeiroUso={3} />,
+	}),
+];

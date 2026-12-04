@@ -6,7 +6,8 @@ Validação de atendimentos. Leia antes de começar um vídeo novo.
 Referências aprovadas:
 
 - **Vídeo narrado de feature, na linguagem atual (molde):** `src/videos/validacao-atendimentos/`
-  (`bun run render validacao-atendimentos` e `bun run narrar validacao-atendimentos`): 38 falas, legendas, telas reais
+  (`bun run render validacao-atendimentos` e `bun run narrar validacao-atendimentos`): v2 em dueto, 27 falas, remendos
+  de estado sobre capturas (`Remendo`, `Borrao` em `telas.tsx`); a v1 (38 falas) fica em `v1/`. Legendas, telas reais
   em camadas 3D, transições com direção e animação com física.
 - **Prova da direção (PecTrace, novembro de 2026):** `src/videos/prova-direcao/`, com o tratamento em
   `tratamento.md`: papel da marca, câmera contínua sobre a captura real, partículas com significado e uma peça da
@@ -45,6 +46,7 @@ precisa vender a funcionalidade, mostrando o software de verdade. A fórmula que
 | Cetim escuro, plano macro e partículas copiados de Raycast, Linear e Comet (16/11/2026) | "Mais partículas e trilha não deixam o vídeo bom" e "o escuro não combina com o PecTrace". Referência é princípio, não estilo. Resolvido pela seção "Direção antes de efeito". |
 | Telas paradas com zoom pequeno e contornos (16/11/2026, versão narrada v1) | "Sem dinamicidade, sem vida, uma imagem parada com um pequeno zoom e highlights: é amador." Resolvido com o sistema de movimento (seção "Direção antes de efeito › Movimento"). |
 | Modelo com estrutura fixa para todo vídeo (16/11/2026) | "O template deve ser uma direção visual e não sempre ter a mesma estrutura, senão fica cansativo." O modelo virou uma tela limpa; a estrutura nasce no tratamento (seção "Direção, não fórmula"). |
+| "Sem deploy" e CMS em 12 s (Validação v2, 02/12/2026) | "Vício dos outros vídeos": dizer "sem deploy" não interessa ao gestor, e a configuração passou rápido demais. Resolvido mostrando o que se configura e por quê (modo, carência, classe, regras, resumo, assinaturas), uma tela por assunto. |
 | Voz soletrando siglas (Validação v1) | "RAT" saiu como "R-A-T". A sigla se fala "ráti". Resolvido escrevendo a pronúncia no texto da fala (seção 6). |
 
 ## Direção antes de efeito
@@ -145,7 +147,42 @@ editorial. A **estrutura** de cada vídeo é desenhada no tratamento, a partir d
 | Jornada (agrotrace-video) | Um dia na vida, em plano-sequência | Relógio do dia | Os 4 pings viram os 4 pontos do logo |
 | Central de Inconsistências (agrotrace-video) | Caso real | Número em odômetro | Logo de partículas |
 | Validação, prova (`prova-direcao`) | Caso real em três gestos | Frase escrita em papel | Grãos de "conferido." viram o logo |
-| Validação, narrada (`validacao-atendimentos`) | Caso real, depois como funciona, rotina do gestor e configuração | Grade de 3.736 pontos | Ciclo e logo de grãos |
+| Validação v1, narrada (`validacao-atendimentos/v1`) | Caso real, depois como funciona, rotina do gestor e configuração | Grade de 3.736 pontos | Ciclo e logo de grãos |
+| Validação v2, dueto (`validacao-atendimentos`, 12/2026) | Um objeto atravessa o vídeo (a entrega de agosto): como a IA analisa, o funil 21 · 109 · 12, a rotina e o CMS | Pergunta escrita e pilha de 142 RATs | A pergunta volta respondida e os grãos desenham o logo |
+| Patrimônio no CheckWork, dueto (`patrimonio-checkwork`, 12/2026, marca `checkwork`) | Mapa ou território, com as perguntas do dueto como espinha; um envio real atravessa o miolo (termo, QR, celular, rota no mapa) e um bloco final passa pelo resto do módulo (escritórios, colaboradores, categorias, movimento interno, histórico); legenda animada em karaokê e tabelas que se revelam no lugar | Pinos caindo no mapa real e o valor do acervo no odômetro | O check verde do aceite atravessa o escuro e fecha o hexágono do logo; trilha de piano elétrico (Rhodes), não a do molde |
+| Performance do ambiente de dev, dueto (`performance-dev`, 12/2026, marca `agrotrace`, sem telas de produto) | Caso investigado: uma alteração na API vira uma barra de 68 pílulas (uma por segundo) que se abre em 62 s de espera, < 1 s compilando e 5 s religando; depois o vigia de arquivos, três ajustes, a corrida antes e depois e os números. Direção própria tirada de três vídeos do Google: componentes soltos, luz desfocada com significado, kinetic type; só a paleta do AgroTrace, escuro que vira claro num círculo | Terminal já esperando e cronômetro correndo no quadro 0 | O cronômetro volta de 60 a 6, os grãos saem do anel e desenham o logo; trilha em Rhodes com harmonia própria (Ré menor → Fá maior) |
+
+### Estilos
+
+Um estilo é uma **direção visual**, não uma estrutura: ele fixa a linguagem (fundo, luz, tipografia, peças, som) e o
+storyboard continua nascendo do tratamento. Escolha no briefing; `bun run novo <slug> --estilo <id>`.
+
+| Estilo | Molde | Quando serve | Referência |
+|---|---|---|---|
+| `papel` (padrão) | `src/videos/_modelo/` | Feature com telas do produto: papel da marca, capturas reais em camadas 3D, câmera contínua, grãos com significado | `validacao-atendimentos`, `prova-direcao` |
+| `luz` | `src/videos/_modelo-luz/` | Assunto sem tela de produto (melhoria interna, processo, números) ou quando a história é de tempo e estado: componentes soltos, luz da marca com significado, escuro que vira claro | `performance-dev` (aprovado em 03/12/2026) |
+
+**O estilo `luz` (`src/kit/luz.tsx`).** Tirado de três vídeos do Google (Gemini, Android Drop, AI Studio), só pelos
+princípios; as cores saem sempre da marca (`paletaLuz(brand)`), nunca das referências.
+
+- **Um assunto por quadro, no centro, cercado de vazio:** `CartaoLuz`, `ChipLuz`, terminais, anéis e barras soltos no
+  espaço, com 58 px de margem. Nada de tela inteira; captura real, quando houver, recortada em peças.
+- **A cor está na luz do fundo** (`CampoLuz`, `FundoLuz`), com significado fixo: luz da marca = espera e base;
+  `alerta` = limite e o "antes"; `medio` = trabalho em andamento; `acento` = o que importa agora e o "depois".
+- **Escuro que vira claro:** o papel da marca abre em círculo a partir do objeto que resolve a história
+  (`LuzProvider claro={...}` e `FundoLuz origem={...}`). Os textos trocam de cor sozinhos (`useLuz`).
+- **Tipografia como imagem:** Google Sans Flex e Google Sans Code (OFL). `TituloLuz` palavra por palavra com desfoque
+  de movimento; `LegendaLuz` acende com a voz, em 58 px, com quebra equilibrada (`trechosDaNarracao`).
+- **Contexto desde o quadro 0:** `ContextoLuz` (logo e lugar) no canto; cada plano diz de qual app fala.
+- **Termo técnico com o nome de verdade num chip e meia frase de explicação na fala** (público de sexta: TI inteiro).
+- **Transições pela intenção** (`CenaLuz`): chicote entre assuntos do mesmo nível, zoom para o detalhe, recuo para o
+  todo; `DerivaLuz` mantém a câmera viva.
+- **Som:** piano elétrico tipo Rhodes, macio, baixo e escuro (base em `_modelo-luz/trilha.mjs`), com harmonia própria
+  por vídeo; nada do pad em Ré maior com plucks do molde antigo.
+- **Lições da revisão do `performance-dev`:** texto de apoio com 32 px ou mais também nos cartões e terminais; holds
+  de leitura pela regra (título de 30 caracteres pede ~3,5 s); lugares vazios "esperando a vez" leem como parados, então
+  faça a peça entrar na palavra da fala; antes de pedir a revisão, refaça o pacote da folha (`REBUNDLE=1 bun run folha
+  <slug> 1`), senão a revisora olha um vídeo antigo.
 
 ### Movimento (o que separa o vídeo profissional do amador)
 
@@ -366,7 +403,10 @@ precisa parecer feito por um artista de motion.
 
 ## 6. Narração
 
-- Voz `fqxJm1hoJoe9YcGuwtGY`, modelo `eleven_v4`, um flow por vídeo. Duas tomadas por fala;
+- Modelo `eleven_v4`. A voz `fqxJm1hoJoe9YcGuwtGY` da v1 saiu do catálogo (12/2026): escolha a voz com a pessoa
+  (amostras da biblioteca pt-BR). A v2 da Validação usa dueto: Roberta `RGymW84CSmfVugnA5tvA` pergunta e Marcelo Costa
+  `bJrNspxJVFovUxNBQ0wh` explica, com o campo `voz` em cada fala de `narracao.json` e legendas com a cor de cada voz
+  (`LegendasDuo`). Sem acesso ao MCP, gere pela API REST (`POST /v1/text-to-speech/{voice_id}`) com a chave da pessoa. Duas tomadas por fala;
   `TAKES="7:b"` troca a tomada sem renderizar a imagem de novo.
 - **Siglas se escrevem como se falam.** A voz soletra maiúsculas: "RAT" vira "ráti", "RATs" vira
   "rátis", CMS vira "cê eme ésse". Antes de gerar, procure siglas no roteiro e decida a pronúncia com o
@@ -433,6 +473,7 @@ precisa parecer feito por um artista de motion.
 |---|---|
 | Timeline em tempos de música: `b()`, mola, entrada de camada, curvas, câmera por chaves, cursor, desfoque de movimento | `src/kit/timeline.tsx` (`createTimeline`) |
 | Marca e beat para os componentes (`useB`, `useBrand`) | `VideoProvider` em `src/kit/timeline.tsx` |
+| Estilo `luz`: paleta da marca, luz desfocada, fundo que vira claro, título, contexto, cena com transição, deriva, cartão, chip e legenda que acende | `src/kit/luz.tsx` |
 | Fundos (`Mesh`, `Dark`, `Paper`, `Backdrop`), legenda cinética (`Words`), cartão de vidro (`Glass`), odômetro (`Odo`), HUD, pílula com linha-guia, janela do app (`Browser`), cursor, foco (`Spot`), ondas, faíscas, clarão, íris | `src/kit/fx.tsx` |
 | Telas reais em sequência e encaixe de captura | `src/kit/shots.tsx` (`ShotSeq`, `fitShot`) |
 | Lottie preso ao quadro | `src/kit/lottie.tsx` (`LottieAt`) |
@@ -531,6 +572,11 @@ filme, conferido no MP4 decodificado, não nas capturas do Studio.
   *mickey mousing*.
 - **Legendas:** o `conferir` também lê `LEGENDAS` em `story.ts` e aponta legenda curta demais (regra de leitura
   abaixo; num vídeo narrado, a fala manda e o mínimo é 2,5 s), com mais de duas linhas ou sobreposta à anterior.
+- **DOM nos marcos:** o `conferir` também abre o vídeo no Chrome do Remotion (pacote com `data-src`, `harness/dom/`) no quadro de
+  cada marco e no fim do hold, e mede **texto cortado** (overflow escondido), **contraste baixo** (WCAG: 4,5:1, ou 3:1 em
+  texto grande) e **texto fora da área segura** (margem de 3%). Cada achado traz quadro, marco e o JSX (`arquivo:linha`);
+  contraste e área segura juntam os textos do mesmo arquivo. Precisa do Bun; a frio gera o pacote (~15 s); `--sem-dom` pula.
+  `bun harness/dom/cli.ts ponto <slug> <quadro> <x> <y>` diz qual JSX desenhou um ponto (a ferramenta `elemento_no_ponto`).
 - **Para olhar um achado:** os tempos do relatório entram direto em `bun run folha <slug> <tempos...>`.
 - **Três quadros por plano:** `bun run folha <slug> --marcos [nome...]` monta uma linha por marco com a entrada
   (marco + 2 quadros), o meio e o fim do hold (2 quadros antes do marco seguinte). Em cada linha, procure: corte nas
@@ -562,7 +608,8 @@ Números de partida, vindos dos repositórios da seção 11; valem até um feedb
 Quem construiu o vídeo não o julga. Antes de entregar, passe para um subagente de contexto limpo o MP4, quadros a
 cada 0,5 s, o tratamento, o roteiro, o relatório do `conferir` e as regras desta seção e da tabela de rejeições
 (seção 1), **sem o histórico e sem justificativas**. Ele devolve, por item, ✓ ou ✗ com o número do quadro; o que
-não deu para ver vira "não verificável", nunca ✓. Corrija e registre a rodada no README do vídeo.
+não deu para ver vira "não verificável", nunca ✓. Corrija e registre a rodada no README do vídeo. No harness, `revisao_pedir`
+(ou `bun run harness revisar <slug>`) faz isso numa segunda sessão do pi, só de leitura, e `portao_pedir("completo")` só vale depois dela.
 
 ## 11. O que tiramos de fora (novembro de 2026)
 

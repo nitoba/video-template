@@ -1,0 +1,130 @@
+{
+  "com-img": {
+    "quadrosRecebidosPorS": {
+      "mediana": 59.99946274681073,
+      "faixa": "59.99-60.00"
+    },
+    "setImagePorS": {
+      "mediana": 59.99946274681073,
+      "faixa": "59.99-60.00"
+    },
+    "rafDaPaginaPorS": {
+      "mediana": 60.09949050656923,
+      "faixa": "60.10-60.19"
+    },
+    "kbPorQuadro": {
+      "mediana": 21.74787109375,
+      "faixa": "21.75-21.75"
+    },
+    "aplicarMsMediana": {
+      "mediana": 2.9095449999995253,
+      "faixa": "2.81-3.05"
+    },
+    "aplicarMsP95": {
+      "mediana": 3.713064000000486,
+      "faixa": "3.50-4.34"
+    },
+    "intervaloMsP95": {
+      "mediana": 17.628930000000764,
+      "faixa": "17.52-17.68"
+    },
+    "intervaloMsMax": {
+      "mediana": 19.621103999999832,
+      "faixa": "18.90-23.40"
+    },
+    "cpuBunNucleos": {
+      "mediana": 0.33084297271861757,
+      "faixa": "0.32-0.34"
+    },
+    "cpuChromeNucleos": {
+      "mediana": 1.0709867993380076,
+      "faixa": "1.04-1.09"
+    },
+    "erros": {
+      "mediana": 0,
+      "faixa": "0.00-0.00"
+    },
+    "pintadosPorS": {
+      "mediana": 76.69934978126223,
+      "faixa": "76.50-76.80"
+    },
+    "desenhoMsP90": {
+      "mediana": 1.504531979560852,
+      "faixa": "1.45-1.71"
+    },
+    "desenhoMsP99": {
+      "mediana": 1.908715009689331,
+      "faixa": "1.76-2.05"
+    },
+    "desenhoMsMax": {
+      "mediana": 2.0278799533843994,
+      "faixa": "1.83-2.19"
+    },
+    "rssBunFim": 215.38671875,
+    "rssBunCrescimento": 1.6171875
+  },
+  "sem-img": {
+    "quadrosRecebidosPorS": {
+      "mediana": 59.99952929169279,
+      "faixa": "60.00-60.00"
+    },
+    "setImagePorS": {
+      "mediana": 0,
+      "faixa": "0.00-0.00"
+    },
+    "rafDaPaginaPorS": {
+      "mediana": 60.099528507178945,
+      "faixa": "60.10-60.10"
+    },
+    "kbPorQuadro": {
+      "mediana": 21.747517903645832,
+      "faixa": "21.75-21.75"
+    },
+    "aplicarMsMediana": {
+      "mediana": null,
+      "faixa": "0.00-0.00"
+    },
+    "aplicarMsP95": {
+      "mediana": null,
+      "faixa": "0.00-0.00"
+    },
+    "intervaloMsP95": {
+      "mediana": 17.827175000000352,
+      "faixa": "17.75-18.59"
+    },
+    "intervaloMsMax": {
+      "mediana": 19.94097799999963,
+      "faixa": "19.24-22.13"
+    },
+    "cpuBunNucleos": {
+      "mediana": 0.029076588403850873,
+      "faixa": "0.03-0.03"
+    },
+    "cpuChromeNucleos": {
+      "mediana": 1.0059914576235376,
+      "faixa": "0.97-1.01"
+    },
+    "erros": {
+      "mediana": 0,
+      "faixa": "0.00-0.00"
+    },
+    "pintadosPorS": {
+      "mediana": 0.49999607743077323,
+      "faixa": "0.50-0.50"
+    },
+    "desenhoMsP90": {
+      "mediana": 0.49078696966171265,
+      "faixa": "0.39-0.57"
+    },
+    "desenhoMsP99": {
+      "mediana": 0.49078696966171265,
+      "faixa": "0.39-0.57"
+    },
+    "desenhoMsMax": {
+      "mediana": 0.49078696966171265,
+      "faixa": "0.39-0.57"
+    },
+    "rssBunFim": 200.92578125,
+    "rssBunCrescimento": 1.19140625
+  }
+}

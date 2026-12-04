@@ -1,0 +1,3 @@
+node_modules/
+# Fotos da galeria: geradas por `bun run captura`.
+capturas/

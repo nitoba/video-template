@@ -22,6 +22,12 @@
   },
   "include": [
     "src",
+    "harness",
     "remotion.config.ts"
+  ],
+  "exclude": [
+    "harness/estudio",
+    "harness/experimentos",
+    "harness/navegador/bun"
   ]
 }

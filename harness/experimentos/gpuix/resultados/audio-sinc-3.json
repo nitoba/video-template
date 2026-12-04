@@ -1,0 +1,19 @@
+{
+  "formato": "bgra",
+  "cenario": "audio",
+  "audio": {
+    "linhasDeEstado": 615,
+    "ffplayAteOPrimeiroTempoDeAudioMs": 109.48988699999995,
+    "videoPrimeiroQuadroMs": 409.48988699999995,
+    "audioMenosVideoNoInicioMs": 0.5247214505814353,
+    "offsetMedioMs": 0.36837521428554615,
+    "derivaMsPorSegundo": -0.01759027431152848,
+    "ruidoDeMedicaoMs": 2.864099720871693,
+    "janelaS": 18.711930193999997,
+    "offsetPrimeirosEUltimosMs": [
+      3.385054600000026,
+      -0.8664093999975364
+    ],
+    "exibidos": 550
+  }
+}

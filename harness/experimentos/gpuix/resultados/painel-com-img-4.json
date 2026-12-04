@@ -1,0 +1,31 @@
+{
+  "variante": "com-img",
+  "segundos": 10.000123256999998,
+  "quadrosRecebidosPorS": 59.99926046711527,
+  "setImagePorS": 59.99926046711527,
+  "rafDaPaginaPorS": 60.09925923456046,
+  "kbPorQuadro": 21.747884114583332,
+  "aplicarMsMediana": 2.8517769999998563,
+  "aplicarMsP95": 3.503458000000137,
+  "aplicarMsMax": 4.3275140000005194,
+  "intervaloMsMediana": 16.67157099999895,
+  "intervaloMsP95": 17.661551999999574,
+  "intervaloMsMax": 19.621103999999832,
+  "latenciaCapturaMsMediana": -2.505859375,
+  "latenciaCapturaMsP95": -0.947021484375,
+  "cpuBunNucleos": 0.32152523697638663,
+  "cpuChromeNucleos": 1.0709867993380076,
+  "rssBunMB": [
+    214.4921875,
+    215.08984375
+  ],
+  "rssChromeMB": [
+    385.1484375,
+    401.265625
+  ],
+  "erros": 0,
+  "pintadosPorS": 76.59905586301716,
+  "desenhoMsP90": 1.4761879444122314,
+  "desenhoMsP99": 2.0208470821380615,
+  "desenhoMsMax": 2.186350107192993
+}

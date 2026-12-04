@@ -5,7 +5,7 @@
   "description": "Template para vídeos de features feitos com IA em Remotion: kit de motion, marcas, trilha sintetizada, narração e telas reais.",
   "scripts": {
     "dev": "remotion studio",
-    "novo": "node scripts/novo-video.mjs",
+    "novo": "bun scripts/novo-video.mjs",
     "trilha": "node scripts/trilha.mjs",
     "render": "scripts/render.sh",
     "narrar": "node scripts/narrar.mjs",
@@ -14,7 +14,10 @@
     "audio": "uv run --quiet scripts/audio.py",
     "lottie-limpar": "node scripts/lottie-limpar.mjs",
     "remocn": "node scripts/remocn.mjs",
-    "tipos": "tsc --noEmit -p ."
+    "tipos": "tsc --noEmit -p .",
+    "teste": "vitest run",
+    "harness": "bun harness/cli/index.ts",
+    "pi": "pi -e ./harness/pi/index.ts --model anthropic/claude-opus-5-5"
   },
   "dependencies": {
     "@react-three/fiber": "9.8.2",
@@ -32,11 +35,13 @@
     "react": "19.2.0",
     "react-dom": "19.2.0",
     "remotion": "4.0.539",
-    "three": "0.180.0"
+    "three": "0.180.0",
+    "typebox": "1.4.7"
   },
   "devDependencies": {
     "@types/react": "19.2.2",
     "@types/three": "0.180.0",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
   }
 }

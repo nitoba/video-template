@@ -11,8 +11,9 @@ Regras e porquês: `docs/guia-de-producao.md`, seção 6.
    fim, texto}]}`), com janelas em segundos e tags da v4 (`[serious]`, `[confidently]`, `[short pause]`).
    **Siglas como se falam** ("ráti", "cê eme ésse"); confirme a pronúncia com a pessoa.
 2. Estime o custo com `creative_generate_speech` (MCP da ElevenLabs) + `estimate_only` e avise o total antes de gerar.
-3. Crie um flow ("<título> · narração do vídeo") e gere cada fala com voz `fqxJm1hoJoe9YcGuwtGY`, modelo
-   `eleven_v4`, duas tomadas. Para muitas falas, delegue a um subagente (Opus) com o texto exato, o
+3. Crie um flow ("<título> · narração do vídeo") e gere cada fala com a voz escolhida com a pessoa (a antiga
+   `fqxJm1hoJoe9YcGuwtGY` saiu do catálogo; veja o guia, seção 6), modelo `eleven_v4`, duas tomadas. Sem o MCP, use a
+   API REST com a chave da pessoa (`request_secret`), uma chamada por tomada, sem repetir. Para muitas falas, delegue a um subagente (Opus) com o texto exato, o
    flow e o destino; proíba repetir chamada (cada uma cobra).
 4. Baixe as tomadas para `public/<slug>/voz/raw/NN-a.mp3` e `NN-b.mp3`.
 5. `PLAN_ONLY=1 bun run narrar <slug>`: falas que "PASSOU"/"ATRASOU" pedem tempo. Alongue a timeline toda

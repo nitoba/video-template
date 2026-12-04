@@ -1,0 +1,89 @@
+{
+  "cliques": [
+    {
+      "janela": [
+        248,
+        143
+      ],
+      "esperadoPagina": [
+        320,
+        180
+      ],
+      "recebido": [
+        320,
+        180,
+        "BODY"
+      ],
+      "erroPx": 0
+    },
+    {
+      "janela": [
+        488,
+        278
+      ],
+      "esperadoPagina": [
+        640,
+        360
+      ],
+      "recebido": [
+        640,
+        360,
+        "grade"
+      ],
+      "erroPx": 0
+    },
+    {
+      "janela": [
+        108,
+        408
+      ],
+      "esperadoPagina": [
+        133.33333333333334,
+        533.3333333333334
+      ],
+      "recebido": [
+        133,
+        533,
+        "grade"
+      ],
+      "erroPx": 0.47140452079106515
+    },
+    {
+      "janela": [
+        808,
+        68
+      ],
+      "esperadoPagina": [
+        1066.6666666666667,
+        80
+      ],
+      "recebido": [
+        1066,
+        80,
+        "BODY"
+      ],
+      "erroPx": 0.6666666666667425
+    },
+    {
+      "janela": [
+        28,
+        528
+      ],
+      "esperadoPagina": [
+        26.666666666666668,
+        693.3333333333334
+      ],
+      "recebido": [
+        26,
+        693,
+        "BODY"
+      ],
+      "erroPx": 0.7453559924999479
+    }
+  ],
+  "texto": {
+    "enviado": "ação, coração, Ãé",
+    "pagina": "cliques=6 ultimo=300,650@campo foco=campo texto=[ação, coração, Ãé]",
+    "ok": true
+  }
+}

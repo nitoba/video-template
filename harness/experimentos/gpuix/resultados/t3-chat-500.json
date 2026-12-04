@@ -1,0 +1,129 @@
+{
+  "irmaos": {
+    "passos": [
+      {
+        "nome": "desce 8x sobre a lateral (130,300)",
+        "antes": "msgs=500 lateral.y=0 conversa.y=0 faixa=- externo.y=0 sel=0",
+        "depois": "msgs=500 lateral.y=-480 conversa.y=0 faixa=- externo.y=0 sel=0"
+      },
+      {
+        "nome": "sobe 8x sobre a lateral (130,300)",
+        "antes": "msgs=500 lateral.y=-480 conversa.y=0 faixa=- externo.y=0 sel=0",
+        "depois": "msgs=500 lateral.y=0 conversa.y=0 faixa=- externo.y=0 sel=0"
+      },
+      {
+        "nome": "desce 8x sobre a conversa (630,300)",
+        "antes": "msgs=500 lateral.y=0 conversa.y=0 faixa=- externo.y=0 sel=0",
+        "depois": "msgs=500 lateral.y=0 conversa.y=0 faixa=0-10 externo.y=0 sel=0"
+      },
+      {
+        "nome": "sobe 8x sobre a conversa (630,300)",
+        "antes": "msgs=500 lateral.y=0 conversa.y=0 faixa=0-10 externo.y=0 sel=0",
+        "depois": "msgs=500 lateral.y=0 conversa.y=0 faixa=8-18 externo.y=0 sel=0"
+      },
+      {
+        "nome": "clica na conversa 5 da lateral",
+        "antes": "msgs=500 lateral.y=0 conversa.y=0 faixa=8-18 externo.y=0 sel=0",
+        "depois": "msgs=500 lateral.y=0 conversa.y=0 faixa=8-18 externo.y=0 sel=5"
+      },
+      {
+        "nome": "compositor: fill acentos + enter",
+        "antes": "msgs=500 lateral.y=0 conversa.y=0 faixa=8-18 externo.y=0 sel=5",
+        "depois": "msgs=501 lateral.y=0 conversa.y=0 faixa=8-18 externo.y=0 sel=5"
+      }
+    ],
+    "ate1aLeituraMs": 350.950515,
+    "rssMB": [
+      217.21875
+    ],
+    "textoApareceu": 1
+  },
+  "aninhado": {
+    "passos": [
+      {
+        "nome": "desce 8x sobre a lateral (130,300)",
+        "antes": "msgs=500 lateral.y=0 conversa.y=0 faixa=- externo.y=0 sel=0",
+        "depois": "msgs=500 lateral.y=-480 conversa.y=0 faixa=- externo.y=-480 sel=0"
+      },
+      {
+        "nome": "sobe 8x sobre a lateral (130,300)",
+        "antes": "msgs=500 lateral.y=-480 conversa.y=0 faixa=- externo.y=-480 sel=0",
+        "depois": "msgs=500 lateral.y=-480 conversa.y=0 faixa=- externo.y=0 sel=0"
+      },
+      {
+        "nome": "desce 8x sobre a conversa (630,300)",
+        "antes": "msgs=500 lateral.y=-480 conversa.y=0 faixa=- externo.y=0 sel=0",
+        "depois": "msgs=500 lateral.y=-480 conversa.y=0 faixa=0-8 externo.y=-480 sel=0"
+      },
+      {
+        "nome": "sobe 8x sobre a conversa (630,300)",
+        "antes": "msgs=500 lateral.y=-480 conversa.y=0 faixa=0-8 externo.y=-480 sel=0",
+        "depois": "msgs=500 lateral.y=-480 conversa.y=0 faixa=0-8 externo.y=0 sel=0"
+      },
+      {
+        "nome": "desce 8x no externo, fora (630,16)",
+        "antes": "msgs=500 lateral.y=-480 conversa.y=0 faixa=0-8 externo.y=0 sel=0",
+        "depois": "msgs=500 lateral.y=-480 conversa.y=0 faixa=0-8 externo.y=0 sel=0"
+      },
+      {
+        "nome": "sobe 8x no externo, fora (630,16)",
+        "antes": "msgs=500 lateral.y=-480 conversa.y=0 faixa=0-8 externo.y=0 sel=0",
+        "depois": "msgs=500 lateral.y=-480 conversa.y=0 faixa=0-8 externo.y=0 sel=0"
+      },
+      {
+        "nome": "clica na conversa 5 da lateral",
+        "antes": "msgs=500 lateral.y=-480 conversa.y=0 faixa=0-8 externo.y=0 sel=0",
+        "depois": "msgs=500 lateral.y=-480 conversa.y=0 faixa=0-8 externo.y=0 sel=0"
+      },
+      {
+        "nome": "compositor: fill acentos + enter",
+        "antes": "msgs=500 lateral.y=-480 conversa.y=0 faixa=0-8 externo.y=0 sel=0",
+        "depois": "msgs=501 lateral.y=-480 conversa.y=0 faixa=0-8 externo.y=0 sel=0"
+      }
+    ],
+    "ate1aLeituraMs": 361.37101900000016,
+    "rssMB": [
+      220.08984375
+    ],
+    "textoApareceu": 1
+  },
+  "lista-simples": {
+    "passos": [
+      {
+        "nome": "desce 8x sobre a lateral (130,300)",
+        "antes": "msgs=500 lateral.y=0 conversa.y=0 faixa=- externo.y=0 sel=0",
+        "depois": "msgs=500 lateral.y=-480 conversa.y=0 faixa=- externo.y=0 sel=0"
+      },
+      {
+        "nome": "sobe 8x sobre a lateral (130,300)",
+        "antes": "msgs=500 lateral.y=-480 conversa.y=0 faixa=- externo.y=0 sel=0",
+        "depois": "msgs=500 lateral.y=0 conversa.y=0 faixa=- externo.y=0 sel=0"
+      },
+      {
+        "nome": "desce 8x sobre a conversa (630,300)",
+        "antes": "msgs=500 lateral.y=0 conversa.y=0 faixa=- externo.y=0 sel=0",
+        "depois": "msgs=500 lateral.y=0 conversa.y=-480 faixa=- externo.y=0 sel=0"
+      },
+      {
+        "nome": "sobe 8x sobre a conversa (630,300)",
+        "antes": "msgs=500 lateral.y=0 conversa.y=-480 faixa=- externo.y=0 sel=0",
+        "depois": "msgs=500 lateral.y=0 conversa.y=0 faixa=- externo.y=0 sel=0"
+      },
+      {
+        "nome": "clica na conversa 5 da lateral",
+        "antes": "msgs=500 lateral.y=0 conversa.y=0 faixa=- externo.y=0 sel=0",
+        "depois": "msgs=500 lateral.y=0 conversa.y=0 faixa=- externo.y=0 sel=5"
+      },
+      {
+        "nome": "compositor: fill acentos + enter",
+        "antes": "msgs=500 lateral.y=0 conversa.y=0 faixa=- externo.y=0 sel=5",
+        "depois": "msgs=501 lateral.y=0 conversa.y=0 faixa=- externo.y=0 sel=5"
+      }
+    ],
+    "ate1aLeituraMs": 358.7382149999994,
+    "rssMB": [
+      234.90625
+    ],
+    "textoApareceu": 1
+  }
+}

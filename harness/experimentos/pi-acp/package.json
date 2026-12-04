@@ -1,0 +1,13 @@
+{
+  "name": "experimento-pi-acp",
+  "private": true,
+  "type": "module",
+  "description": "Experimento: cliente ACP (Bun) falando com adaptadores pi-acp, sem chamar modelo.",
+  "dependencies": {
+    "@agentclientprotocol/sdk": "2.12.0",
+    "@geohar/pi-acp": "0.4.0",
+    "@victor-software-house/pi-acp": "0.17.1",
+    "pi-acp": "0.0.35",
+    "pi-acpinator": "0.1.0"
+  }
+}

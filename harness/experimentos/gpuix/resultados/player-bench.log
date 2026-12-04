@@ -1,0 +1,184 @@
+rodada 0 rgba ok
+rodada 0 bgra ok
+rodada 1 rgba ok
+rodada 1 bgra ok
+rodada 2 rgba ok
+rodada 2 bgra ok
+rodada 3 rgba ok
+rodada 3 bgra ok
+rodada 4 rgba ok
+rodada 4 bgra ok
+{
+ "rgba": {
+  "fpsPeloRelogio": {
+   "mediana": 30.000705786604104,
+   "faixa": "30.001-30.001"
+  },
+  "exibidos": {
+   "mediana": 451,
+   "faixa": "451.000-451.000"
+  },
+  "descartados": {
+   "mediana": 0,
+   "faixa": "0.000-0.000"
+  },
+  "atrasados": {
+   "mediana": 0,
+   "faixa": "0.000-0.000"
+  },
+  "vazio": {
+   "mediana": 0,
+   "faixa": "0.000-0.000"
+  },
+  "aplicarMsMediana": {
+   "mediana": 0.6954229999992094,
+   "faixa": "0.693-0.717"
+  },
+  "aplicarMsP95": {
+   "mediana": 0.9118220000000292,
+   "faixa": "0.895-1.021"
+  },
+  "aplicarMsMax": {
+   "mediana": 2.6695029999998496,
+   "faixa": "2.446-4.164"
+  },
+  "atrasoMsP95": {
+   "mediana": 0.0024963333326013526,
+   "faixa": "0.002-0.003"
+  },
+  "atrasoMsMax": {
+   "mediana": 0.35930800000005547,
+   "faixa": "0.325-0.422"
+  },
+  "cpuBunNucleos": {
+   "mediana": 0.17689850778401314,
+   "faixa": "0.174-0.178"
+  },
+  "cpuFfmpegNucleos": {
+   "mediana": 0.29497316178155797,
+   "faixa": "0.290-0.299"
+  },
+  "rssBunMB": {
+   "mediana": 236.43359375,
+   "faixa": "234.555-244.645"
+  },
+  "mbPorS": {
+   "mediana": 59.00077555565591,
+   "faixa": "58.986-59.047"
+  },
+  "lagMsP99": {
+   "mediana": 3.0283550000003743,
+   "faixa": "3.013-3.047"
+  },
+  "lagMsMax": {
+   "mediana": 21.35171799999989,
+   "faixa": "12.807-23.168"
+  },
+  "lagAcima8ms": {
+   "mediana": 1,
+   "faixa": "1.000-1.000"
+  },
+  "pintadosPorS": {
+   "mediana": 30.39920081311708,
+   "faixa": "30.397-30.399"
+  },
+  "desenhoMsP90": {
+   "mediana": 0.847009003162384,
+   "faixa": "0.769-0.866"
+  },
+  "desenhoMsP99": {
+   "mediana": 1.1624860763549805,
+   "faixa": "0.895-1.498"
+  },
+  "desenhoMsMax": {
+   "mediana": 1.7081060409545898,
+   "faixa": "1.077-1.915"
+  }
+ },
+ "bgra": {
+  "fpsPeloRelogio": {
+   "mediana": 30.000722999423854,
+   "faixa": "30.001-30.005"
+  },
+  "exibidos": {
+   "mediana": 451,
+   "faixa": "451.000-451.000"
+  },
+  "descartados": {
+   "mediana": 0,
+   "faixa": "0.000-0.000"
+  },
+  "atrasados": {
+   "mediana": 0,
+   "faixa": "0.000-0.000"
+  },
+  "vazio": {
+   "mediana": 0,
+   "faixa": "0.000-0.000"
+  },
+  "aplicarMsMediana": {
+   "mediana": 0.4157350000000406,
+   "faixa": "0.406-0.437"
+  },
+  "aplicarMsP95": {
+   "mediana": 0.6884110000009969,
+   "faixa": "0.585-0.742"
+  },
+  "aplicarMsMax": {
+   "mediana": 2.3100039999999353,
+   "faixa": "2.094-3.268"
+  },
+  "atrasoMsP95": {
+   "mediana": 0.002724666665017139,
+   "faixa": "0.002-0.006"
+  },
+  "atrasoMsMax": {
+   "mediana": 0.3624839999999949,
+   "faixa": "0.288-2.496"
+  },
+  "cpuBunNucleos": {
+   "mediana": 0.17438402895294464,
+   "faixa": "0.173-0.177"
+  },
+  "cpuFfmpegNucleos": {
+   "mediana": 0.297149726075212,
+   "faixa": "0.292-0.306"
+  },
+  "rssBunMB": {
+   "mediana": 240.58984375,
+   "faixa": "236.301-247.449"
+  },
+  "mbPorS": {
+   "mediana": 59.02426748706744,
+   "faixa": "58.995-59.038"
+  },
+  "lagMsP99": {
+   "mediana": 3.030169000000569,
+   "faixa": "3.015-3.046"
+  },
+  "lagMsMax": {
+   "mediana": 15.055785000000014,
+   "faixa": "9.976-22.097"
+  },
+  "lagAcima8ms": {
+   "mediana": 1,
+   "faixa": "1.000-2.000"
+  },
+  "pintadosPorS": {
+   "mediana": 30.39914777813153,
+   "faixa": "30.399-30.399"
+  },
+  "desenhoMsP90": {
+   "mediana": 0.8342359662055969,
+   "faixa": "0.790-0.851"
+  },
+  "desenhoMsP99": {
+   "mediana": 1.215346097946167,
+   "faixa": "1.090-1.245"
+  },
+  "desenhoMsMax": {
+   "mediana": 1.6157119274139404,
+   "faixa": "1.426-1.830"
+  }
+ }
+}

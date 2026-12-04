@@ -441,7 +441,7 @@ export const Headline: React.FC<{text: React.ReactNode; y: number; size?: number
 				{text.split(' ').map((wd, i) => {
 					const u = pop(f, b(at) + i * 3, {damping: 15, stiffness: 150, mass: 0.7}, fps);
 					return (
-						<span key={i} style={{display: 'inline-block', overflow: 'hidden', verticalAlign: 'bottom', paddingBottom: '0.08em', marginRight: '0.24em'}}>
+						<span key={i} style={{display: 'inline-block', overflow: 'hidden', verticalAlign: 'bottom', paddingBottom: '0.08em', paddingRight: '0.04em', marginRight: '0.2em'}}>
 							<span style={{display: 'inline-block', transform: `translateY(${(1 - u) * 110}%) rotate(${(1 - u) * 6}deg)`, opacity: Math.min(1, u * 2)}}>{wd}</span>
 						</span>
 					);

@@ -9,6 +9,10 @@
       entre os marcos (para comparar com a curva do roteiro) e, para cada marco, a que distância fica o ataque
       de som mais próximo. Som que chega depois da imagem é o contrário do J-cut pedido no guia.
 
+  bun run audio <slug> --json
+      O mesmo, em uma linha de JSON no stdout: a curva, os marcos e `achados` com id estável `tipo@segundos`
+      (um erro vira {"erro": ...} e sai com código 1).
+
   bun run audio --musica caminho/da/faixa.wav
       Para uma música que não foi sintetizada aqui: acha a grade de batidas (BPM por mínimos quadrados sobre
       as batidas, não o escalar do beat_track, que erra uns 2%) e sugere `bpm` e `beat` para o timeline.json.
@@ -25,6 +29,26 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 SR = 22050
 HOP = 256
+JSON_MODE = False
+
+
+def dizer(*args):
+    """O texto do relatório; no modo JSON o stdout é só o objeto final."""
+    if not JSON_MODE:
+        print(*args)
+
+
+def falhar(mensagem: str):
+    if JSON_MODE:
+        print(json.dumps({"erro": mensagem}, ensure_ascii=False))
+        sys.exit(1)
+    sys.exit(mensagem)
+
+
+def id_unico(achados, tipo: str, em: float) -> str:
+    base = f"{tipo}@{em:.2f}"
+    n = sum(1 for a in achados if a["id"] == base or a["id"].startswith(base + "#"))
+    return base if n == 0 else f"{base}#{n + 1}"
 
 
 def carregar(path: Path):
@@ -51,10 +75,10 @@ def video(slug: str):
     fim = sum(s["duration"] for s in tl["scenes"]) / fps
     wav = next((p for p in [ROOT / "public" / slug / "trilha-narrada.wav", ROOT / "public" / slug / "trilha.wav"] if p.exists()), None)
     if wav is None:
-        sys.exit(f"Sem trilha em public/{slug}/. Rode bun run trilha {slug}.")
+        falhar(f"Sem trilha em public/{slug}/. Rode bun run trilha {slug}.")
     y, sr = carregar(wav)
     marcos = sorted(((k, v * beat / fps) for k, v in tl["marks"].items()), key=lambda m: m[1])
-    print(f"\n{wav.relative_to(ROOT)} · {len(y) / sr:.2f} s (vídeo: {fim:.2f} s) · {tl['bpm']} BPM, {beat} quadros por tempo\n")
+    dizer(f"\n{wav.relative_to(ROOT)} · {len(y) / sr:.2f} s (vídeo: {fim:.2f} s) · {tl['bpm']} BPM, {beat} quadros por tempo\n")
 
     # Curva de energia: RMS em dB de cada trecho entre marcos, relativa ao trecho mais forte.
     rms = librosa.feature.rms(y=y, frame_length=2048, hop_length=HOP)[0]
@@ -66,21 +90,24 @@ def video(slug: str):
         trecho = rms[(tr >= a) & (tr < c)]
         nivel.append(20 * np.log10(max(float(np.sqrt(np.mean(trecho**2))) if len(trecho) else 0, 1e-6)))
     topo = max(nivel)
-    print("Curva de energia por trecho (dB abaixo do trecho mais forte; compare com a curva do roteiro):")
+    dizer("Curva de energia por trecho (dB abaixo do trecho mais forte; compare com a curva do roteiro):")
+    curva = []
     for nome, a, c, db in zip(nomes, bordas, bordas[1:], nivel):
         rel = db - topo
-        print(f"  {a:7.2f} s  {nome:<16.16} {rel:6.1f} dB  {barra(max(0.0, 1 + rel / 36))}")
+        curva.append({"de": round(a, 3), "marco": nome, "dbAbaixoDoTopo": round(float(rel), 1)})
+        dizer(f"  {a:7.2f} s  {nome:<16.16} {rel:6.1f} dB  {barra(max(0.0, 1 + rel / 36))}")
 
     # Marco contra ataque: positivo = o som chega depois da imagem.
     # Os ataques vêm da trilha sem voz: na mix narrada, cada sílaba é um ataque e todo marco parece atrasado.
     pura = ROOT / "public" / slug / "trilha.wav"
     if pura.exists() and pura != wav:
         y, sr = carregar(pura)
-        print(f"\n(marcos medidos em {pura.relative_to(ROOT)}, sem a voz)")
+        dizer(f"\n(marcos medidos em {pura.relative_to(ROOT)}, sem a voz)")
     t_on, f_on = ataques(y, sr)
     fortes = t_on[f_on >= 0.12]
-    print("\nMarco × ataque de som mais próximo (em quadros; − = som antes da imagem, como pede o J-cut):")
+    dizer("\nMarco × ataque de som mais próximo (em quadros; − = som antes da imagem, como pede o J-cut):")
     tarde, sem = [], []
+    medidos, achados = [], []
     for k, t in marcos:
         if not len(fortes) or t > fim:
             continue
@@ -95,9 +122,36 @@ def video(slug: str):
         elif q > 1.5:
             nota = "SOM ATRASADO"
             tarde.append(k)
-        print(f"  {t:7.2f} s  {k:<16.16} {q:+6.1f}  {nota}")
-    print(f"\n{len(tarde)} marco(s) com som atrasado: {', '.join(tarde) or 'nenhum'}")
-    print(f"{len(sem)} marco(s) sem som por perto (certo quando não conta a história; som em tudo vira mickey mousing).\n")
+        medidos.append({"marco": k, "em": round(t, 3), "quadros": round(float(q), 1), "nota": nota})
+        if nota:
+            tipo = "sem_som" if nota == "sem som neste marco" else "som_atrasado"
+            texto = (
+                f"Marco {k} ({t:.2f} s): o som mais próximo fica a {q:+.1f} quadro(s); sem som por perto (certo quando não conta a história)."
+                if tipo == "sem_som"
+                else f"Marco {k} ({t:.2f} s): o som chega {q:+.1f} quadro(s) depois da imagem, o contrário do J-cut."
+            )
+            achados.append({"id": id_unico(achados, tipo, t), "origem": "audio", "tipo": tipo, "em": round(t, 3), "marco": k, "texto": texto})
+        dizer(f"  {t:7.2f} s  {k:<16.16} {q:+6.1f}  {nota}")
+    dizer(f"\n{len(tarde)} marco(s) com som atrasado: {', '.join(tarde) or 'nenhum'}")
+    dizer(f"{len(sem)} marco(s) sem som por perto (certo quando não conta a história; som em tudo vira mickey mousing).\n")
+    if JSON_MODE:
+        print(
+            json.dumps(
+                {
+                    "trilha": str(wav.relative_to(ROOT)),
+                    "duracao": round(len(y) / sr, 3),
+                    "duracaoDoVideo": round(fim, 3),
+                    "bpm": tl["bpm"],
+                    "beat": beat,
+                    "curva": curva,
+                    "marcos": medidos,
+                    "somAtrasado": tarde,
+                    "semSom": sem,
+                    "achados": achados,
+                },
+                ensure_ascii=False,
+            )
+        )
 
 
 def musica(path: Path):
@@ -130,9 +184,17 @@ def musica(path: Path):
 
 if __name__ == "__main__":
     args = sys.argv[1:]
+    if "--json" in args:
+        JSON_MODE = True
+        args = [a for a in args if a != "--json"]
     if len(args) == 2 and args[0] == "--musica":
         musica(Path(args[1]).resolve())
     elif len(args) == 1:
-        video(args[0])
+        try:
+            video(args[0])
+        except (OSError, KeyError, ValueError) as erro:  # sem timeline.json, sem marcos...
+            if not JSON_MODE:
+                raise
+            falhar(f"{type(erro).__name__}: {erro}")
     else:
-        sys.exit("Uso: bun run audio <slug>   |   bun run audio --musica faixa.wav")
+        falhar("Uso: bun run audio <slug> [--json]   |   bun run audio --musica faixa.wav")
