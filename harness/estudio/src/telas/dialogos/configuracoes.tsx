@@ -49,12 +49,12 @@ export interface ConfiguracoesProps {
 	sessoes?: {vivas: number; trabalhando: readonly string[]};
 }
 
-/** O que a galeria mostra quando ninguém disse nada: um Estúdio já usado, com Anthropic e OpenAI no pi e a chave da ElevenLabs no lugar. */
+/** O que a galeria mostra quando ninguém disse nada: um Estúdio já usado, com Anthropic e OpenAI no pi e a chave da Gemini API no lugar. */
 const CONFIG_DE_EXEMPLO: ConfigNoModelo = {
 	config: {modelo: 'claude-opus-5-5', raciocinio: 'medio', modeloDoRevisor: MODELO_DO_PAPEL, movimento: 'sistema', mostrarBroto: true, primeiroUso: {concluido: true}},
 	provedores: [{id: 'anthropic', login: 'oauth'}, {id: 'openai-codex', login: 'oauth'}],
 	chaves: [
-		{id: 'elevenlabs', rotulo: 'Chave da ElevenLabs', onde: '~/.config/video-harness/elevenlabs.key', existe: true},
+		{id: 'gemini', rotulo: 'Chave da Gemini API', onde: '~/.config/video-harness/gemini.key', existe: true},
 		{id: 'produto', rotulo: 'Login do produto', onde: '~/.config/video-harness/produto.json', existe: true},
 		{id: 'pi', rotulo: 'Login do pi', onde: '~/.pi/agent/auth.json', existe: true},
 	],
@@ -175,7 +175,7 @@ function Conteudo({secao, salvar, mostrarBroto, onMostrarBroto, dados, gravar, v
 			if (!r || r.ok) salvar();
 			return r ?? {ok: true as const};
 		});
-	const chave = dados.chaves.find((x) => x.id === 'elevenlabs');
+	const chave = dados.chaves.find((x) => x.id === 'gemini');
 	switch (secao) {
 		case 'modelos':
 			return (
@@ -211,11 +211,11 @@ function Conteudo({secao, salvar, mostrarBroto, onMostrarBroto, dados, gravar, v
 		case 'narracao':
 			return (
 				<Coluna e={{gap: espaco[3]}} nome="Config.narracao">
-					<Linha2 titulo="Chave da ElevenLabs" descricao={chave?.existe ? `Guardada em ${chave.onde}. O Estúdio não a lê: só o core, na hora de gerar a voz.` : `Não encontrada. Guarde-a em ${chave?.onde ?? '~/.config/video-harness/elevenlabs.key'}.`}>
+					<Linha2 titulo="Chave da Gemini API" descricao={chave?.existe ? `Guardada em ${chave.onde}. O Estúdio não a lê: só o core, na hora de gerar a voz.` : `Não encontrada. Guarde-a em ${chave?.onde ?? '~/.config/video-harness/gemini.key'}.`}>
 						<Tag tom={chave?.existe ? 'sucesso' : 'aviso'} icone={chave?.existe ? 'check' : 'triangle-alert'}>{chave?.existe ? 'guardada' : 'ausente'}</Tag>
 					</Linha2>
-					<Linha2 titulo="Aprovação de cada geração" descricao="A voz só é gerada depois que você aprova os créditos da estimativa, no cartão de parada da narração. Não há orçamento por vídeo: o que você aprova é o limite." />
-					<Linha2 titulo="Voz e modelo" descricao="Voz e modelo da skill de narração: duas tomadas por fala. Mudam na skill, não aqui." />
+					<Linha2 titulo="Aprovação de cada geração" descricao="A voz só é gerada depois que você aprova o custo estimado em dólares, no cartão de parada da narração. Não há orçamento por vídeo: o que você aprova é o limite." />
+					<Linha2 titulo="Voz e modelo" descricao="Gemini 3.8 Flash TTS, com as vozes R e M do dueto (cada fala escolhe a sua em narracao.json): duas tomadas por fala. Mudam na skill de narração, não aqui." />
 				</Coluna>
 			);
 		case 'navegador': {

@@ -403,11 +403,16 @@ precisa parecer feito por um artista de motion.
 
 ## 6. Narração
 
-- Modelo `eleven_v4`. A voz `fqxJm1hoJoe9YcGuwtGY` da v1 saiu do catálogo (12/2026): escolha a voz com a pessoa
-  (amostras da biblioteca pt-BR). A v2 da Validação usa dueto: Roberta `RGymW84CSmfVugnA5tvA` pergunta e Marcelo Costa
-  `bJrNspxJVFovUxNBQ0wh` explica, com o campo `voz` em cada fala de `narracao.json` e legendas com a cor de cada voz
-  (`LegendasDuo`). Sem acesso ao MCP, gere pela API REST (`POST /v1/text-to-speech/{voice_id}`) com a chave da pessoa. Duas tomadas por fala;
-  `TAKES="7:b"` troca a tomada sem renderizar a imagem de novo.
+- **Gemini 3.8 Flash TTS** (`gemini-3.8-flash-tts`, Gemini API), gerado por `bun run voz <slug>`. Vozes aprovadas
+  em dueto: R `pt-br-training-12` pergunta e M `pt-br-podcaster-7` explica, com o campo `voz` em cada fala de
+  `narracao.json` (o mapa fica em `vozes`) e legendas com a cor de cada voz (`LegendasDuo`). Vídeo de uma voz só: M.
+  Outras vozes: `bun run voz --listar-vozes` (107 em pt-BR). Duas tomadas por fala; a escolhida vai no campo
+  `tomada`, e `TAKES="7:b"` troca a tomada sem renderizar a imagem de novo.
+- **O tom vem do texto.** Uma marcação no começo da fala (`[curious]`, `[serious]`, `[confidently]`) vira o estilo
+  daquela fala; `[short pause]` no meio vira uma pausa. O resto do jeito de falar é o estilo padrão do script
+  (português do Brasil, conversa natural, explicando para colegas).
+- **Custo:** US$ 9 por milhão de tokens de áudio (25 tokens por segundo, ≈ US$ 0,04 por 3 minutos de voz) até
+  31/12/2026, o dobro a partir de 2027. `bun run voz <slug> --so-custo` estima antes de gerar.
 - **Siglas se escrevem como se falam.** A voz soletra maiúsculas: "RAT" vira "ráti", "RATs" vira
   "rátis", CMS vira "cê eme ésse". Antes de gerar, procure siglas no roteiro e decida a pronúncia com o
   usuário.
@@ -694,7 +699,7 @@ Regras de uso, dos mesmos repositórios:
 ### Som
 
 - **A batida visual pendura na palavra falada.** Em vídeo narrado, o marco de um gesto é o instante da palavra que
-  o nomeia, não o início da frase. O `creative_transcribe_audio` da ElevenLabs e o `bun run audio` dão esses tempos.
+  o nomeia, não o início da frase. O `bun run audio` dá esses tempos.
 - **Efeito posicionado pelo pico, não pelo início do arquivo.** O ataque de um som pode vir 2 a 24 quadros depois
   do começo da amostra. Na trilha sintetizada o ataque é imediato; em amostra gravada, meça.
 - **O AAC atrasa o áudio** em pouco mais de 1 quadro (48 kHz, 30 fps). O `conferir` avisa quando o arquivo final

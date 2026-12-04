@@ -1,4 +1,4 @@
-import {existsSync} from 'node:fs';
+import {existsSync, statSync} from 'node:fs';
 import {join, posix} from 'node:path';
 import Type from 'typebox';
 import {executorReal, novo, render, folha, conferir, type Ambiente, type Executor} from './acoes';
@@ -6,14 +6,14 @@ import {gerarAndamento, registrar, registrarVeto} from './andamento';
 import {AUSENTE, artefatoDe, hasherDoDisco, verificar} from './artefatos';
 import {contextoDaFase} from './contexto';
 import {sessaoId} from './autores';
-import {Briefing, CondicaoMeta, Gravidade, interpretar, TipoItem, VereditoDaRevisao, type Autor, type Evento, type EventoNovo} from './esquemas';
+import {Briefing, CondicaoMeta, Gravidade, interpretar, TipoItem, VereditoDaRevisao, type Autor, type Custo, type Evento, type EventoNovo} from './esquemas';
 import {alcanceDaFase, itemDoRender, pendentesDa, reduzir, textoDoComentario, type Estado} from './estado';
 import {caminhoDoArtefato, defDaFase, ORDEM_DAS_FASES, type NomeFerramenta} from './fases';
 import {carregar, ler, RAIZ_PADRAO, temHistorico} from './historico';
 import {arquivoDaChave, podeUsar} from './regras';
-import {estimarNarracao} from './custos';
-import {CONFIG_DA_NARRACAO, estimarDoDisco, gerarNaElevenlabs, lerChave, lerNarracao} from './narracao';
-import {rodarPapel} from './papel';
+import {estimarNarracao, formatarDolares, somarCustos, textoDoCusto, valorDoCusto} from './custos';
+import {CONFIG_DA_NARRACAO, estimarDoDisco, gerarNoGemini, lerChave, lerNarracao} from './narracao';
+import {renderParaRevisar, rodarPapel} from './papel';
 import {capturarTela, DESCRICAO_DA_CAPTURA, ParametrosDaTela, RecusaDaCaptura, type AbrirNavegador} from './telas';
 import {descreverAlvo, descreverElemento, textoDoPonto, type ProvedorDeQuadros} from '../dom/ponto';
 import {provedorDoProcesso} from '../dom/provedor';
@@ -113,6 +113,7 @@ const videoCriar = definir({
 			titulo: Type.Optional(Type.String()),
 			estilo: Type.Optional(Type.Union([Type.Literal('papel'), Type.Literal('luz')], {description: 'Direção visual (guia, "Estilos"): papel (padrão) ou luz (componentes soltos e luz da marca, o do performance-dev).'})),
 			vertical: Type.Optional(Type.Boolean({description: 'Formato vertical 1080×1920.'})),
+			narracao: Type.Optional(Type.Boolean({description: 'false cria o vídeo sem voz (o briefing nasce com narração: não). Sem isto, com voz.'})),
 		},
 		{additionalProperties: false},
 	),
@@ -163,7 +164,8 @@ const portaoPedir = definir({
 		const portao = defDaFase(fase).portao;
 		if (!portao) throw new Error(`A fase ${fase} não tem portão.`);
 		let artefato: {caminho: string; hash: string} | undefined;
-		let custo: {servico: 'elevenlabs' | 'lottie'; creditos: number} | undefined;
+		let custo: Custo | undefined;
+		let chaves: string[] | undefined;
 
 		if (portao.tipo === 'aprovacao') {
 			const caminho = caminhoDoArtefato(fase, ctx.slug, ctx.estado().briefing.narracao)!;
@@ -172,15 +174,16 @@ const portaoPedir = definir({
 		}
 		if (portao.tipo === 'custo') {
 			const estimativa = estimarDoDisco(ctx.deps.raiz, ctx.slug);
-			custo = {servico: 'elevenlabs', creditos: estimativa.creditos};
+			custo = {servico: 'gemini', dolares: estimativa.dolares};
+			chaves = estimativa.falas.map((f) => f.chave);
 			// Não há mais orçamento por vídeo: a checagem só vale para o orçamento que um histórico antigo deixou gravado.
 			const {orcamento, gasto} = ctx.estado().custos;
-			if (orcamento && gasto + custo.creditos > orcamento.creditos) {
-				throw new Recusa(`A estimativa (${custo.creditos} créditos) passa do orçamento antigo do briefing (${orcamento.creditos}, já gastos ${gasto}). Reduza a narração ou peça a quem aprova para tirar o orçamento (briefing_atualizar com orcamento null).`);
+			if (orcamento && somarCustos(gasto, valorDoCusto(custo)) > valorDoCusto(orcamento)) {
+				throw new Recusa(`A estimativa (${textoDoCusto(custo)}) passa do orçamento antigo do briefing (${textoDoCusto(orcamento)}, já gastos ${gasto}). Reduza a narração ou peça a quem aprova para tirar o orçamento (briefing_atualizar com orcamento null).`);
 			}
 		}
-		const pedido = ctx.anexar({tipo: 'portao_pedido', fase, resumo, ...(artefato && {artefato}), ...(custo && {custo})});
-		const o = artefato ? ` para ${artefato.caminho} (${artefato.hash.slice(0, 8)})` : custo ? ` de ${custo.creditos} créditos` : '';
+		const pedido = ctx.anexar({tipo: 'portao_pedido', fase, resumo, ...(artefato && {artefato}), ...(custo && {custo}), ...(chaves && {chaves})});
+		const o = artefato ? ` para ${artefato.caminho} (${artefato.hash.slice(0, 8)})` : custo ? ` de ${textoDoCusto(custo)}` : '';
 		// A revisão só precisa existir para o portão abrir; um "refazer" não o fecha, mas quem aprova precisa saber.
 		const revisao = fase === 'completo' ? ctx.estado().renders.completo?.revisao : undefined;
 		const comoAprovar = ctx.autor.tipo === 'agente' && ctx.autor.sessao.origem === 'estudio' ? 'pelo cartão de parada no Estúdio' : `\`bun run harness aprovar ${ctx.slug} ${pedido.seq}\``;
@@ -347,19 +350,36 @@ const achadoResponder = definir({
 
 const narracaoEstimar = definir({
 	nome: 'narracao_estimar',
-	descricao: 'Estima o custo da narração a partir de narracao.json (falas × duas tomadas × caracteres). Não gasta nada.',
+	descricao: 'Estima o custo da narração a partir de narracao.json (falas × duas tomadas, pela duração de cada fala e o texto enviado), em dólares. Não gasta nada.',
 	parametros: nenhum,
 	async executar(ctx) {
 		const e = ctx.estado();
 		const estimativa = estimarDoDisco(ctx.deps.raiz, ctx.slug);
 		const feitas = estimativa.falas.filter((f) => f.chave in e.geracoes);
-		const restante = estimativa.falas.filter((f) => !(f.chave in e.geracoes)).reduce((s, f) => s + f.creditos, 0);
+		const restante = estimativa.falas.filter((f) => !(f.chave in e.geracoes)).reduce((s, f) => somarCustos(s, f.dolares), 0);
 		return {
-			texto: `${uma(estimativa.falas.length, 'geração', 'gerações')} (cada fala em duas tomadas), ${estimativa.creditos} créditos no total. Já geradas: ${feitas.length}. Falta gastar: ${restante} créditos. Peça a aprovação com portao_pedir('narracao').`,
-			dados: {...estimativa, jaGeradas: feitas.length, creditosRestantes: restante},
+			texto: `${uma(estimativa.falas.length, 'geração', 'gerações')} (cada fala em duas tomadas), ${formatarDolares(estimativa.dolares)} no total. Já geradas: ${feitas.length}. Falta gastar: ${formatarDolares(restante)}. Peça a aprovação com portao_pedir('narracao').`,
+			dados: {...estimativa, jaGeradas: feitas.length, dolaresRestantes: restante},
 		};
 	},
 });
+
+/**
+ * As tomadas reservadas sem fim registrado cujo WAV foi gravado depois da reserva: a chamada foi paga e o arquivo existe, só faltou
+ * registrar. Registra cada uma (com o custo da reserva) e devolve os arquivos. Um WAV mais velho que a reserva é de outra tomada e não conta.
+ */
+function conciliarIncertas(ctx: Ctx): string[] {
+	const conciliadas: string[] = [];
+	for (const [chave, r] of Object.entries(ctx.estado().reservas)) {
+		const caminho = join(ctx.deps.raiz, r.arquivo);
+		if (!existsSync(caminho)) continue;
+		const info = statSync(caminho);
+		if (info.size === 0 || info.mtimeMs < Date.parse(r.em)) continue;
+		ctx.anexar({tipo: 'geracao_feita', chave, arquivo: r.arquivo, custo: r.custo});
+		conciliadas.push(r.arquivo);
+	}
+	return conciliadas;
+}
 
 /** Gerações em andamento neste processo (raiz e vídeo): duas chamadas ao mesmo tempo pagariam as mesmas falas duas vezes. */
 const gerando = new Set<string>();
@@ -367,7 +387,7 @@ const gerando = new Set<string>();
 const narracaoGerar = definir({
 	nome: 'narracao_gerar',
 	descricao:
-		'Gera as tomadas da narração na ElevenLabs, só depois do custo aprovado, só as que estavam na estimativa e ainda não existem. Cada chamada cobra: nunca repete uma.',
+		'Gera as tomadas da narração no Gemini (TTS), só depois do custo aprovado, só as que estavam na estimativa e ainda não existem. Cada chamada cobra: nunca repete uma.',
 	parametros: nenhum,
 	async executar(ctx) {
 		const estado = ctx.estado();
@@ -376,36 +396,54 @@ const narracaoGerar = definir({
 		const pedidoSeq = estado.portoes.narracao?.pedido;
 		const aprovado = ctx.eventos().find((e) => e.tipo === 'portao_pedido' && e.seq === pedidoSeq);
 		if (aprovado?.tipo !== 'portao_pedido' || !aprovado.custo) throw new Recusa("Não há custo aprovado para a narração. Peça com portao_pedir('narracao') e termine o turno.");
-		if (Math.abs(aprovado.custo.creditos - estimativa.creditos) > 1e-6) {
-			throw new Recusa(`A narração mudou desde o custo aprovado (aprovado ${aprovado.custo.creditos} créditos, hoje ${estimativa.creditos}). Peça nova aprovação com portao_pedir('narracao').`);
+		if (Math.abs(valorDoCusto(aprovado.custo) - estimativa.dolares) > 1e-6) {
+			throw new Recusa(`A narração mudou desde o custo aprovado (aprovado ${textoDoCusto(aprovado.custo)}, hoje ${textoDoCusto(estimativa)}). Peça nova aprovação com portao_pedir('narracao').`);
 		}
-		const faltam = estimativa.falas.filter((f) => !(f.chave in estado.geracoes));
-		const novos = faltam.reduce((s, f) => s + f.creditos, 0);
-		if (estado.custos.gasto + novos > estado.custos.aprovado + 1e-6) {
-			throw new Recusa(`Gerar o que falta (${novos} créditos) passa do aprovado (${estado.custos.aprovado}, já gastos ${estado.custos.gasto}). Peça nova aprovação.`);
+		// A aprovação vale para as gerações que quem aprovou viu, não para qualquer pedido do mesmo preço (trocar a voz não muda o total).
+		if (!aprovado.chaves) throw new Recusa(`O custo aprovado (pedido ${aprovado.seq}) não diz quais gerações cobre. Peça nova aprovação com portao_pedir('narracao').`);
+		const aprovadas = new Set(aprovado.chaves);
+		if (aprovadas.size !== estimativa.falas.length || estimativa.falas.some((f) => !aprovadas.has(f.chave))) {
+			throw new Recusa(`As gerações de hoje não são as que foram aprovadas no pedido ${aprovado.seq} (texto, voz, estilo ou tomadas mudaram, mesmo com o total igual). Peça nova aprovação com portao_pedir('narracao').`);
 		}
-		if (!faltam.length) {
-			return {texto: `Nada a gerar: as ${estimativa.falas.length} tomadas já existem (${Object.values(estado.geracoes).length} arquivos registrados).`, dados: {geradas: [], arquivos: estado.geracoes}};
-		}
-		const chaveDaApi = lerChave(ctx.deps.arquivoDaChave);
 		const id = `${ctx.deps.raiz}:${ctx.slug}`;
 		if (gerando.has(id)) throw new Recusa(`Já há uma geração da narração de ${ctx.slug} em andamento. Espere ela terminar: chamar de novo cobraria as mesmas falas duas vezes.`);
+		const conciliadas = conciliarIncertas(ctx);
+		const incertas = Object.values(ctx.estado().reservas);
+		if (incertas.length) {
+			const chaves = Object.keys(ctx.estado().reservas);
+			throw new Recusa(
+				`${uma(incertas.length, 'tomada está incerta', 'tomadas estão incertas')}: a geração começou e não terminou (o processo caiu ou a rede falhou), e não sei se o Gemini cobrou. Não gero de novo sozinho.\n${incertas.map((r) => `- ${r.arquivo}`).join('\n')}\nPergunte à pessoa. Se ela quiser gerar de novo (pode cobrar outra vez), ela roda no terminal: ${chaves.map((c) => `\`bun run harness liberar ${ctx.slug} ${c}\``).join(', ')}.`,
+			);
+		}
+		const atual = ctx.estado();
+		const faltam = estimativa.falas.filter((f) => !(f.chave in atual.geracoes));
+		const novos = faltam.reduce((s, f) => somarCustos(s, f.dolares), 0);
+		if (somarCustos(atual.custos.gasto, novos) > atual.custos.aprovado + 1e-6) {
+			throw new Recusa(`Gerar o que falta (${formatarDolares(novos)}) passa do aprovado (${formatarDolares(atual.custos.aprovado)}, já gastos ${formatarDolares(atual.custos.gasto)}). Peça nova aprovação.`);
+		}
+		const textoConciliadas = conciliadas.length ? `${uma(conciliadas.length, 'tomada incerta tinha', 'tomadas incertas tinham')} o WAV gravado e ${conciliadas.length === 1 ? 'foi registrada' : 'foram registradas'} sem chamar de novo: ${conciliadas.join(', ')}.\n` : '';
+		if (!faltam.length) {
+			return {texto: `${textoConciliadas}Nada a gerar: as ${estimativa.falas.length} tomadas já existem (${Object.values(atual.geracoes).length} arquivos registrados).`, dados: {geradas: [], conciliadas, arquivos: atual.geracoes}};
+		}
+		const chaveDaApi = lerChave(ctx.deps.arquivoDaChave);
 		gerando.add(id);
-		const geradas = await gerarNaElevenlabs({
+		const geradas = await gerarNoGemini({
 			raiz: ctx.deps.raiz,
 			slug: ctx.slug,
 			falas: faltam,
-			textos: new Map(narracao.falas.map((f) => [f.n, f.texto])),
+			narracao,
 			chaveDaApi,
 			fetch: ctx.deps.fetch,
 			sinal: ctx.sinal,
 			progresso: ctx.progresso,
-			aoGerar: (g) => ctx.anexar({tipo: 'geracao_feita', chave: g.chave, arquivo: g.arquivo, custo: {servico: 'elevenlabs', creditos: g.creditos}}),
+			aoReservar: (g) => ctx.anexar({tipo: 'geracao_reservada', chave: g.chave, arquivo: g.arquivo, custo: {servico: 'gemini', dolares: g.dolares}}),
+			aoGerar: (g) => ctx.anexar({tipo: 'geracao_feita', chave: g.chave, arquivo: g.arquivo, custo: {servico: 'gemini', dolares: g.dolares}}),
+			aoRecusar: (chave, motivo) => ctx.anexar({tipo: 'geracao_liberada', chave, motivo: `o Gemini recusou: ${motivo}`}),
 		}).finally(() => gerando.delete(id));
-		const gasto = geradas.reduce((s, g) => s + g.creditos, 0);
+		const gasto = geradas.reduce((s, g) => somarCustos(s, g.dolares), 0);
 		return {
-			texto: `${uma(geradas.length, 'tomada gerada', 'tomadas geradas')} (${gasto} créditos) em public/${ctx.slug}/voz/raw/. Ouça as falas com siglas: não há verificação automática de pronúncia.`,
-			dados: {geradas, creditos: gasto},
+			texto: `${textoConciliadas}${uma(geradas.length, 'tomada gerada', 'tomadas geradas')} (${formatarDolares(gasto)}) em public/${ctx.slug}/voz/raw/. Ouça as falas com siglas: não há verificação automática de pronúncia.`,
+			dados: {geradas, dolares: gasto},
 		};
 	},
 });
@@ -428,16 +466,14 @@ const revisaoPedir = definir({
 	parametros: Type.Object({modelo: Type.Optional(Type.String({description: 'provedor/id, como anthropic/claude-opus-5-5. Sem ele, o padrão do papel.'}))}, {additionalProperties: false}),
 	async executar(ctx, {modelo}) {
 		const e = ctx.estado();
-		const alcance = alcanceDaFase(e);
-		const render = e.renders[alcance];
-		if (!render) throw new Error(`Ainda não há render "${alcance}" registrado. Rode render('${alcance}') antes.`);
-		const item = itemDoRender(alcance, render.seq);
-		if (!e.itens[item]) throw new Error(`O render ${render.seq} não tem item no feed (foi feito antes de o render publicar um). Rode render('${alcance}') de novo.`);
-		if (render.revisao) throw new Error(`O render ${render.seq} já tem a revisão ${render.revisao.seq} (${render.revisao.veredito}). Corrija o que ela apontou e rode render('${alcance}') de novo para pedir outra.`);
+		const {alcance, item, ...render} = renderParaRevisar(e, ctx.deps.raiz);
 
 		const antes = e.seq;
 		const r = await rodarPapel({papel: 'revisor', slug: ctx.slug, modelo}, {raiz: ctx.deps.raiz, executar: ctx.deps.executar, sinal: ctx.sinal, progresso: ctx.progresso});
 		const depois = ctx.estado();
+		if (depois.renders[alcance]?.seq !== render.seq) {
+			throw new Error(`Um render novo (${depois.renders[alcance]?.seq}) chegou enquanto o revisor julgava o render ${render.seq}; o veredito não vale para ele. Peça a revisão do render novo.`);
+		}
 		const revisao = depois.renders[alcance]?.revisao;
 		if (!revisao) {
 			throw new Error(`A sessão revisora terminou sem registrar a revisão (revisao_registrar).${r.erroDoModelo ? ` O modelo devolveu um erro: ${r.erroDoModelo}` : ''}${r.resposta ? ` Ela disse: ${r.resposta}` : ''} Nada foi registrado; peça de novo.`);
@@ -467,6 +503,15 @@ const revisaoRegistrar = definir({
 		const item = itemDoRender(alcance, render.seq);
 		if (!e.itens[item]) throw new Error(`O render ${render.seq} não tem item no feed; não há onde comentar.`);
 		if (render.revisao) throw new Error(`O render ${render.seq} já tem a revisão ${render.revisao.seq}. Cada render recebe uma só.`);
+		// O veredito vale para o render que esta sessão abriu para ver, e só se o arquivo ainda é o mesmo: outra sessão pode renderizar no meio.
+		const julgado = ctx.autor.tipo === 'agente' ? ctx.autor.sessao.render : undefined;
+		if (!julgado) throw new Recusa('Esta sessão de revisão não está presa a um render: só revisao_pedir (ou o Estúdio) abre o revisor, já presa ao render que ele vai julgar. Termine sem registrar.');
+		if (julgado.seq !== render.seq) {
+			throw new Recusa(`Você revisou o render ${julgado.seq}, e o vigente agora é o ${render.seq} (outro render chegou enquanto você revisava). O veredito não vale para outro render: termine sem registrar.`);
+		}
+		if (render.artefato.hash !== julgado.hash || hasherDoDisco(ctx.deps.raiz)(render.artefato.caminho) !== julgado.hash) {
+			throw new Recusa(`${render.artefato.caminho} mudou desde que a revisão começou (um render novo está sendo feito): o que você viu pode não ser o render ${render.seq}. Termine sem registrar.`);
+		}
 		achados.forEach((a, i) => {
 			if (a.quadro !== undefined && a.em !== undefined) throw new Error(`Achado ${i + 1}: passe o quadro ou os segundos, não os dois.`);
 			if (a.quadro === undefined && a.em === undefined && !a.marco) throw new Error(`Achado ${i + 1}: diga onde (quadro, em ou marco). Um achado sem lugar não dá para corrigir.`);

@@ -3,14 +3,28 @@ import { Composer, alturaDoMenu, ESPACO_ENTRE_MENU_E_CAIXA, type ItemDoMenuDoCom
 import { Estado, QuadroDeChat } from "../../componentes/chat/quadro-da-galeria";
 import { Caixa, Coluna, Texto } from "../../componentes/base";
 import {
-  ARQUIVOS_DO_VIDEO, COMANDOS, MODELO_DO_PI, MODELOS, TEXTO_DO_COMPOSER, TEXTO_DO_COMPOSER_TRABALHANDO, TEXTO_NA_FILA, USO_DO_CONTEXTO,
+  MODELO_DO_PI, MODELOS, TEXTO_DO_COMPOSER, TEXTO_DO_COMPOSER_TRABALHANDO, TEXTO_NA_FILA, USO_DO_CONTEXTO,
 } from "../../dados/chat";
+import type { ItemDeMenu } from "../../componentes/base";
+import { itensDoMenuDeComandos } from "../../estado/comandos-do-composer";
+import { itensDeArquivos } from "../../componentes/chat/arquivos-do-menu";
+import { arquivosDoRoteiro } from "../../dados/telas";
 import { espaco } from "../../tema/tokens";
 import { definirSecao } from "../secao";
 
-const comandos: readonly ItemDoMenuDoComposer[] = COMANDOS;
-const arquivos: readonly ItemDoMenuDoComposer[] = ARQUIVOS_DO_VIDEO;
-const base = { modelo: MODELO_DO_PI, modelos: MODELOS, contexto: USO_DO_CONTEXTO, comandos, arquivos } as const;
+// Os comandos do registro, como no vídeo em que todos valem: fase prova (revisar), uma parada esperando você (aprovar) e uma meta possível.
+const comandos: readonly ItemDoMenuDoComposer[] = itensDoMenuDeComandos({
+  slug: "exemplo", fase: "prova", pedidoPendente: 1, meta: { id: "proximo_portao", rotulo: "Até o próximo portão", detalhe: "", condicao: { tipo: "proximo_portao" } },
+  comandos: { aprovar: async () => ({ ok: true }), pedirRevisao() {}, definirMeta() {} }, mostrarEstado() {},
+});
+// O menu "Meta": uma condição vale, a outra já foi cumprida (o motivo aparece no lugar do apoio) e os comentários de um item esperam.
+const metas: readonly ItemDeMenu[] = [
+  { id: "proximo_portao", rotulo: "Até o próximo portão", detalhe: "o pi segue sozinho e para na próxima aprovação", icone: "check" },
+  { id: "conferencia_limpa", rotulo: "Até a conferência ficar limpa", detalhe: "A conferência já está limpa.", icone: "circle", desabilitado: true },
+  { id: "comentarios_resolvidos:prova-31", rotulo: "Até resolver os comentários de prova-31", detalhe: "2 comentários abertos", icone: "circle" },
+];
+const arquivos: readonly ItemDoMenuDoComposer[] = itensDeArquivos(arquivosDoRoteiro("validacao-atendimentos-2"));
+const base = { modelo: MODELO_DO_PI, modelos: MODELOS, contexto: USO_DO_CONTEXTO, comandos, arquivos, metas } as const;
 
 /** O menu flutua acima da caixa; na foto reservamos o lugar dele para a legenda não ficar embaixo. */
 const ComMenuAberto = ({ itens, children }: { itens: number; children: React.ReactNode }) => (
@@ -70,14 +84,22 @@ export default definirSecao({
         <Composer {...base} valorInicial={Array.from({ length: 9 }, (_, i) => `Linha ${i + 1} do pedido: renderiza a prova e confere o marco ${i + 1}.`).join("\n")} />
       </Estado>
       <Estado legenda="comandos /">
-        <ComMenuAberto itens={COMANDOS.length}>
+        <ComMenuAberto itens={comandos.length}>
           <Composer {...base} valorInicial="/" />
         </ComMenuAberto>
       </Estado>
       <Estado legenda="arquivos @">
-        <ComMenuAberto itens={ARQUIVOS_DO_VIDEO.length}>
+        <ComMenuAberto itens={arquivos.length}>
           <Composer {...base} valorInicial="Olha o @t" />
         </ComMenuAberto>
+      </Estado>
+      <Estado legenda="comando que não vale agora (/aprovar sem parada): o motivo fica embaixo do texto">
+        <Composer {...base} comandos={comandos.filter((c) => c.id !== "aprovar")} valorInicial="/aprovar" aviso="Não há parada esperando você." />
+      </Estado>
+      <Estado legenda="menu Meta (✓ é a meta em vigor; o motivo de cada opção que não vale)">
+        <Caixa e={{ paddingTop: 3 * 48 + 2 * 1 + 8 + 4 }}>
+          <Composer {...base} metaAbertaInicial />
+        </Caixa>
       </Estado>
       <Estado legenda="pi trabalhando">
         <Composer {...base} piTrabalhando fila={TEXTO_NA_FILA} valorInicial={TEXTO_DO_COMPOSER_TRABALHANDO} />
@@ -86,7 +108,7 @@ export default definirSecao({
         <Composer {...base} desabilitado="Vídeo legado: só leitura. Crie um vídeo novo para trabalhar com o pi." />
       </Estado>
       <Estado legenda="ao vivo (clique e digite; / e @ abrem os menus)">
-        <ComMenuAberto itens={COMANDOS.length}>
+        <ComMenuAberto itens={comandos.length}>
           <AoVivo />
         </ComMenuAberto>
       </Estado>

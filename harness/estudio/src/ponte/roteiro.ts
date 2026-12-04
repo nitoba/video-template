@@ -5,7 +5,7 @@
  * segue, parar cancela o que falta tocar. É o que o app abre por padrão e o que a galeria e os testes usam.
  * Os roteiros em si (os vídeos, as falas) moram em `dados/telas.ts`.
  */
-import {aplicar, reduzir, type Estado, type Evento, type EventoNovo, type Autor, type Fase, type Modelo} from '../../../core';
+import {aplicar, reduzir, type Estado, type Evento, type EventoNovo, type Autor, type Fase, type Modelo, type Papel} from '../../../core';
 import {pedidosPendentes} from '../../../core/videos';
 import {CONFIGURACOES_PADRAO, normalizar, validarPastaDoTemplate, type ResultadoDaPasta} from './configuracao';
 import {MODELO_PADRAO_DO_PI, type Acao, type ChaveGuardada, type ConfiguracoesDoEstudio, type EventoAgente, type Mensagem, type NavegadorDeCaptura, type Ponte, type ProvedorDoPi, type Resposta, type ResumoNaLista} from './contrato';
@@ -96,8 +96,10 @@ export interface Roteiro {
 	videos: Record<string, VideoDoRoteiro>;
 	/** A ordem da lista, do que o roteiro tem. */
 	ordem: string[];
-	/** Como é um vídeo que nasce de `video_novo`. */
-	novoVideo?: (slug: string, titulo: string, pedido: string, marca?: string) => VideoDoRoteiro;
+	/** Os arquivos que cada vídeo tem em disco (a ação `arquivos_listar`, o menu "@"), como caminhos relativos à raiz do template. */
+	arquivos?: (slug: string) => string[];
+	/** Como é um vídeo que nasce de `video_novo`: o slug que valeu e o pedido inteiro, com as escolhas do diálogo (marca, estilo, formato, narração). */
+	novoVideo?: (slug: string, pedido: Extract<Acao, {tipo: 'video_novo'}>) => VideoDoRoteiro;
 }
 
 export type Agendador = (f: () => void, ms: number) => () => void;
@@ -113,6 +115,8 @@ export interface OpcoesDaPonte {
 	ritmo?: number;
 	/** Multiplica só o tempo da conversa que já estava em andamento quando o vídeo abre (o app usa um valor pequeno para abrir logo). */
 	ritmoDaAbertura?: number;
+	/** Ações que a ponte recusa de propósito, com a frase do erro (a janela de verificação força a faixa de erro assim). */
+	recusar?: Partial<Record<Acao['tipo'], string>>;
 	/** As preferências ao abrir (o padrão do roteiro é um Estúdio já configurado, com o primeiro uso concluído). */
 	configuracao?: Partial<ConfiguracoesDoEstudio>;
 	provedores?: ProvedorDoPi[];
@@ -157,7 +161,7 @@ export function criarPonteDeRoteiro(roteiro: Roteiro, opcoes: OpcoesDaPonte = {}
 	let config = normalizar({...CONFIGURACOES_PADRAO, primeiroUso: {concluido: true}, ...opcoes.configuracao});
 	const provedores = opcoes.provedores ?? [{id: 'anthropic', login: 'oauth'}, {id: 'openai-codex', login: 'oauth'}];
 	const chaves = opcoes.chaves ?? [
-		{id: 'elevenlabs', rotulo: 'Chave da ElevenLabs', onde: '~/.config/video-harness/elevenlabs.key', existe: true},
+		{id: 'gemini', rotulo: 'Chave da Gemini API', onde: '~/.config/video-harness/gemini.key', existe: true},
 		{id: 'pi', rotulo: 'Login do pi', onde: '~/.pi/agent/auth.json', existe: true},
 	];
 	let raiz = opcoes.raiz ?? '/home/dono/repos/video-template';
@@ -274,8 +278,48 @@ export function criarPonteDeRoteiro(roteiro: Roteiro, opcoes: OpcoesDaPonte = {}
 		anexar(slug, v, {tipo: 'meta_encerrada', sessao, motivo: 'cancelada'}, true);
 	}
 
+	/** Os passos das sessões de papel que ainda não tocaram: não pertencem a nenhum turno da conversa, então `parar` não os corta. */
+	const timersDePapel = new Set<() => void>();
+	let contadorDePapel = 0;
+	const FASES_DO_PAPEL: Record<string, readonly Fase[]> = {revisor: ['prova', 'completo']};
+
+	/**
+	 * Uma sessão de papel de mentira: nasce viva, trabalha uns segundos (duas ferramentas e a resposta) e termina, sem tocar na
+	 * sessão do vídeo. Vale nas mesmas fases da ponte real (`harness/papeis/<papel>.md`).
+	 */
+	function tocarPapel(slug: string, v: DoVideo, papel: string, modelo?: Modelo): Resposta {
+		const fases = FASES_DO_PAPEL[papel];
+		if (!fases) return {ok: false, erro: `não há o papel "${papel}"`};
+		const fase = estadoDe(slug, v).fase;
+		if (!fases.includes(fase)) return {ok: false, erro: `O papel "${papel}" só roda nas fases ${fases.join(', ')}; o vídeo está em "${fase}".`};
+		const id = `papel-${papel}-${slug}-${++contadorDePapel}`;
+		const m = modelo ?? PADRAO;
+		const agente = (ev: EventoAgente) => emitir({tipo: 'agente', slug, sessao: id, ev});
+		const passos: (() => void)[] = [
+			() => agente({tipo: 'turno_inicio', modelo: m, papel}),
+			() => agente({tipo: 'ferramenta_inicio', chamada: `${papel}-1`, nome: 'folha', args: {alcance: 'prova'}}),
+			() => agente({tipo: 'ferramenta_fim', chamada: `${papel}-1`, ok: true, resumo: ''}),
+			() => agente({tipo: 'texto', delta: 'Vi a prova inteira contra o tratamento. Nada a registrar neste roteiro.'}),
+			() => {
+				agente({tipo: 'turno_fim'});
+				emitir({tipo: 'sessao', slug, sessao: id, modelo: m, papel: papel as Papel, viva: false});
+			},
+		];
+		emitir({tipo: 'sessao', slug, sessao: id, modelo: m, papel: papel as Papel, viva: true});
+		passos.forEach((passo, i) => {
+			const cancelar = agendar(() => {
+				timersDePapel.delete(cancelar);
+				if (!fechada) passo();
+			}, (i + 1) * 500 * ritmo);
+			timersDePapel.add(cancelar);
+		});
+		return {ok: true, sessao: id, slug};
+	}
+
 	/** Trocar a pasta do template: as sessões se vão e cada vídeo volta a abrir do zero, como numa ponte que reabriu. */
 	function trocarRaiz(nova: string): void {
+		for (const c of timersDePapel) c();
+		timersDePapel.clear();
 		for (const v of videos.values()) cancelar(v);
 		videos.clear();
 		nascidos.length = 0;
@@ -284,6 +328,8 @@ export function criarPonteDeRoteiro(roteiro: Roteiro, opcoes: OpcoesDaPonte = {}
 
 	async function enviar(acao: Acao): Promise<Resposta> {
 		if (fechada) return {ok: false, erro: 'a ponte está fechada'};
+		const recusa = opcoes.recusar?.[acao.tipo];
+		if (recusa !== undefined) return {ok: false, erro: recusa};
 		switch (acao.tipo) {
 			case 'listar':
 				emitirLista();
@@ -314,15 +360,17 @@ export function criarPonteDeRoteiro(roteiro: Roteiro, opcoes: OpcoesDaPonte = {}
 				return {ok: true, slug: acao.slug, sessao: v.def.sessao ? v.sessao : undefined};
 			}
 			case 'video_novo': {
-				const slug = acao.titulo
-					.toLowerCase()
-					.normalize('NFD')
-					.replace(/[̀-ͯ]/g, '')
-					.replace(/[^a-z0-9]+/g, '-')
-					.replace(/^-|-$/g, '');
+				const slug =
+					acao.slug ??
+					acao.titulo
+						.toLowerCase()
+						.normalize('NFD')
+						.replace(/[̀-ͯ]/g, '')
+						.replace(/[^a-z0-9]+/g, '-')
+						.replace(/^-|-$/g, '');
 				if (!slug) return {ok: false, erro: 'o título não gera um nome de pasta: use letras ou números'};
 				if (todos().includes(slug)) return {ok: false, erro: `src/videos/${slug} já existe. Escolha outro slug ou abra o existente.`};
-				const def = roteiro.novoVideo?.(slug, acao.titulo, acao.pedido, acao.marca);
+				const def = roteiro.novoVideo?.(slug, acao);
 				if (!def) return {ok: false, erro: 'este roteiro não cria vídeos novos'};
 				roteiro.videos[slug] = def;
 				nascidos.unshift(slug);
@@ -339,10 +387,12 @@ export function criarPonteDeRoteiro(roteiro: Roteiro, opcoes: OpcoesDaPonte = {}
 			case 'sessao_nova': {
 				const v = carregar(acao.slug);
 				if (!v) return {ok: false, erro: `não há vídeo ${acao.slug}`};
+				// Um papel roda ao lado da conversa, como na ponte real: a sessão do pi e o turno dela ficam como estão.
+				if (acao.papel) return tocarPapel(acao.slug, v, acao.papel, acao.modelo);
 				cancelar(v);
 				v.sessao = `${sessaoDe(acao.slug)}-${v.eventos.length}`;
-				if (!acao.papel) v.modelo = acao.modelo ?? modeloDaConfig();
-				emitir({tipo: 'sessao', slug: acao.slug, sessao: v.sessao, modelo: acao.papel ? (acao.modelo ?? PADRAO) : v.modelo!, papel: acao.papel, viva: true});
+				v.modelo = acao.modelo ?? modeloDaConfig();
+				emitir({tipo: 'sessao', slug: acao.slug, sessao: v.sessao, modelo: v.modelo, viva: true});
 				return {ok: true, sessao: v.sessao, slug: acao.slug};
 			}
 			case 'trocar_modelo': {
@@ -389,10 +439,10 @@ export function criarPonteDeRoteiro(roteiro: Roteiro, opcoes: OpcoesDaPonte = {}
 				return {ok: true, slug};
 			}
 			case 'comentar': {
-				const par = [...videos].find(([, v]) => v.eventos.some((e) => e.tipo === 'item_publicado' && e.item === acao.item));
-				if (!par) return {ok: false, erro: `não há item ${acao.item}`};
-				const [slug, v] = par;
-				const ev = anexar(slug, v, {tipo: 'comentario', item: acao.item, texto: acao.texto, ...(acao.alvo && {alvo: acao.alvo})}, true);
+				const {slug} = acao;
+				const v = videos.get(slug);
+				if (!v?.eventos.some((e) => e.tipo === 'item_publicado' && e.item === acao.item)) return {ok: false, erro: `o vídeo ${slug} não tem o item ${acao.item}`};
+				const ev = anexar(slug, v, {tipo: 'comentario', item: acao.item, texto: acao.texto, ...(acao.alvo && {alvo: acao.alvo}), ...(acao.respondeA !== undefined && {respondeA: acao.respondeA})}, true);
 				const cancelarEntrega = agendar(() => {
 					if (!fechada) anexar(slug, v, {tipo: 'comentario_entregue', comentario: ev.seq, sessao: v.sessao});
 				}, 500 * ritmo);
@@ -419,7 +469,12 @@ export function criarPonteDeRoteiro(roteiro: Roteiro, opcoes: OpcoesDaPonte = {}
 				return {ok: true};
 			}
 			case 'desfazer_veto':
+			case 'veto_manter':
 				return {ok: true};
+			case 'arquivos_listar': {
+				if (!carregar(acao.slug)) return {ok: false, erro: `não há vídeo ${acao.slug}`};
+				return {ok: true, slug: acao.slug, arquivos: roteiro.arquivos?.(acao.slug) ?? []};
+			}
 			case 'config_ler':
 				emitirConfig();
 				return {ok: true};
@@ -454,6 +509,8 @@ export function criarPonteDeRoteiro(roteiro: Roteiro, opcoes: OpcoesDaPonte = {}
 		},
 		async fechar() {
 			fechada = true;
+			for (const c of timersDePapel) c();
+			timersDePapel.clear();
 			for (const v of videos.values()) cancelar(v);
 			ouvintes.clear();
 		},

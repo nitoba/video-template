@@ -26,7 +26,7 @@ export default definirSecao({
         <CartaoDeParada tipo="aprovacao" fase={T.fase} titulo={T.titulo} arquivo={arquivo} rotuloAprovar="Aprovar tratamento" estado="pedindoMudanca" pedido={PEDIDO_DE_MUDANCA} animar={false} />
       </Estado>
       <Estado legenda="custo · pendente">
-        <CartaoDeParada tipo="custo" fase={PARADA_CUSTO.fase} titulo={PARADA_CUSTO.titulo} descricao={PARADA_CUSTO.descricao} numeros={PARADA_CUSTO.numeros} rotuloAprovar="Aprovar 1.240 créditos" animar={false} />
+        <CartaoDeParada tipo="custo" fase={PARADA_CUSTO.fase} titulo={PARADA_CUSTO.titulo} descricao={PARADA_CUSTO.descricao} numeros={PARADA_CUSTO.numeros} rotuloAprovar="Aprovar US$ 0,43" animar={false} />
       </Estado>
       <Estado legenda="confirmação · pendente">
         <CartaoDeParada

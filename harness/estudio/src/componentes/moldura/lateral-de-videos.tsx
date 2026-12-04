@@ -14,7 +14,7 @@ import { Caixa, Coluna, Linha } from "../base/caixa";
 import { Icone } from "../base/icone";
 import { Indicador } from "../base/indicador";
 import { Tooltip } from "../base/tooltip";
-import { iniciais, linhasDaLateral, milhar, subtituloDoVideo, videosDaColuna, type LinhaDaLateral } from "./logica";
+import { dolares, iniciais, linhasDaLateral, subtituloDoVideo, videosDaColuna, type LinhaDaLateral } from "./logica";
 import { ListaVirtual, Ponto, Selo, TextoPx } from "./pecas";
 
 const WORDMARK = fileURLToPath(new URL("../../../../../docs/harness/agrotrace-wordmark.png", import.meta.url));
@@ -35,7 +35,7 @@ export interface LateralDeVideosProps {
   onNovoVideo?: () => void;
   onConfiguracoes?: () => void;
   /** Créditos de voz gastos em todos os vídeos (só informação, sem limite). */
-  creditosDaVoz: number;
+  gastoDaVoz: number;
   /** O texto da busca ao abrir. */
   buscaInicial?: string;
   /** O grupo de legados começa aberto (padrão) ou recolhido. */
@@ -59,7 +59,7 @@ export function LateralDeVideos(props: LateralDeVideosProps) {
 // ---------------------------------------------------------------------------------------------------------------
 // Aberta
 
-function LateralAberta({ videos, selecionado, onAlternar, onSelecionar, onNovoVideo, onConfiguracoes, creditosDaVoz, buscaInicial = "", legadosAbertos: abertosDeInicio = true, forcar }: LateralDeVideosProps) {
+function LateralAberta({ videos, selecionado, onAlternar, onSelecionar, onNovoVideo, onConfiguracoes, gastoDaVoz, buscaInicial = "", legadosAbertos: abertosDeInicio = true, forcar }: LateralDeVideosProps) {
   const t = useTid();
   const [busca, setBusca] = useState(buscaInicial);
   const [legadosAbertos, setLegadosAbertos] = useState(abertosDeInicio);
@@ -87,7 +87,7 @@ function LateralAberta({ videos, selecionado, onAlternar, onSelecionar, onNovoVi
       </ListaVirtual>
 
       <Linha e={{ height: 48, flexShrink: 0, alignItems: "center", justifyContent: "space-between", paddingLeft: 14, paddingRight: 14, borderTopWidth: 1, borderColor: cor.divider }} nome="LateralDeVideos.rodape">
-        <TextoPx tamanho={12} linha={14} cor="textPlaceholder" fixo>{`Voz: ${milhar(creditosDaVoz)} créditos gastos`}</TextoPx>
+        <TextoPx tamanho={12} linha={14} cor="textPlaceholder" fixo>{`Voz: ${dolares(gastoDaVoz)} gastos`}</TextoPx>
         <Botao familia="semBorda" tamanho="sm" somenteIcone icone="settings" rotuloAcessivel="Configurações" dica="Configurações" onClick={onConfiguracoes} testId={t("configuracoes")} />
       </Linha>
     </Coluna>
@@ -132,10 +132,11 @@ function ItemDaLista({ linha, selecionado, forcar, onSelecionar, onAlternarLegad
 function LinhaDoVideo({ video, selecionado, forcar, onSelecionar }: { video: VideoDaLista; selecionado: boolean; forcar?: EstadoForcadoDaLinha; onSelecionar?: (slug: string) => void }) {
   const t = useTid();
   const legado = video.legado;
+  const ilegivel = "ilegivel" in video;
   const corDoTitulo = legado ? "textDisabled" : "text";
-  const corDaFase = legado ? "textDisabled" : "textPlaceholder";
-  const espera = !video.legado && video.pi === "espera";
-  const trabalhando = !video.legado && video.pi === "trabalhando";
+  const corDaFase = legado ? "textDisabled" : ilegivel ? "dangerText" : "textPlaceholder";
+  const espera = !video.legado && !ilegivel && video.pi === "espera";
+  const trabalhando = !video.legado && !ilegivel && video.pi === "trabalhando";
   const veu = selecionado ? cor.tintSelected : cor.tintHover;
   const base: Estilo = {
     display: "flex",
@@ -158,7 +159,7 @@ function LinhaDoVideo({ video, selecionado, forcar, onSelecionar }: { video: Vid
       {selecionado && <Caixa e={{ position: "absolute", left: 0, top: 8, width: 2, height: 20, borderRadius: 1, backgroundColor: cor.primary }} nome="LateralDeVideos.marca" />}
       <Coluna e={{ flexGrow: 1, flexShrink: 1, minWidth: 0, gap: 1 }}>
         <TextoPx tamanho={13} linha={15} peso={500} cor={corDoTitulo} truncar fixo>{video.titulo}</TextoPx>
-        <TextoPx tamanho={12} linha={14} cor={corDaFase} truncar fixo>{video.legado ? "sem histórico" : subtituloDoVideo(video)}</TextoPx>
+        <TextoPx tamanho={12} linha={14} cor={corDaFase} truncar fixo>{video.legado ? "sem histórico" : "ilegivel" in video ? "histórico ilegível" : subtituloDoVideo(video)}</TextoPx>
       </Coluna>
       {video.legado && <Selo tom="apagado" variante="legado">legado</Selo>}
       {espera && <Ponto tom="aviso" />}

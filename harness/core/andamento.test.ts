@@ -54,10 +54,10 @@ describe('gerarAndamento', () => {
 			...ATE_A_PROVA,
 			{tipo: 'portao_pedido', fase: 'prova', resumo: 'p', artefato: {caminho: 'out/x.mp4', hash: 'b'}, por: agente},
 			{tipo: 'portao_aprovado', pedido: 10},
-			{tipo: 'portao_pedido', fase: 'narracao', resumo: 'voz', custo: {servico: 'elevenlabs', creditos: 68}, por: agente},
+			{tipo: 'portao_pedido', fase: 'narracao', resumo: 'voz', custo: {servico: 'gemini', dolares: 0.43}, por: agente},
 		]);
 		expect(gerarAndamento(narracao)).toContain('aguardando aprovação do custo (pedido 12): voz');
-		expect(gerarAndamento(narracao)).toContain('custo 68 créditos (elevenlabs)');
+		expect(gerarAndamento(narracao)).toContain('custo US$ 0,43 (Gemini)');
 	});
 
 	it('com os eventos, a aprovação ganha a data', () => {
@@ -84,10 +84,10 @@ describe('gerarAndamento', () => {
 
 	it('mostra os custos e as decisões', () => {
 		const [, ...resto] = ATE_O_TRATAMENTO;
-		const antigo: Passo = {tipo: 'video_criado', briefing: briefing({orcamento: {servico: 'elevenlabs', creditos: 10000}})};
+		const antigo: Passo = {tipo: 'video_criado', briefing: briefing({orcamento: {servico: 'gemini', dolares: 10000}})};
 		const [e] = estadoDe([antigo, ...resto, {tipo: 'decisao', texto: 'fundo claro', onde: 'Video.tsx', por: agente}]);
 		const md = gerarAndamento(e);
-		expect(md).toContain('Aprovado: 0 · gasto: 0');
+		expect(md).toContain('Aprovado: US$ 0 · gasto: US$ 0');
 		expect(md).not.toMatch(/orçamento/i); // nem em histórico antigo, que ainda guarda o campo
 		expect(md).toContain('- fundo claro (Video.tsx)');
 	});

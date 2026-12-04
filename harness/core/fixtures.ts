@@ -69,7 +69,7 @@ export const ATE_O_COMPLETO: Passo[] = [
 	...ATE_A_PROVA,
 	{tipo: 'portao_pedido', fase: 'prova', resumo: 'a prova', artefato: {caminho: 'out/x.mp4', hash: 'bbb'}, por: agente}, // 10
 	{tipo: 'portao_aprovado', pedido: 10}, // 11
-	{tipo: 'portao_pedido', fase: 'narracao', resumo: 'a voz', custo: {servico: 'elevenlabs', creditos: 10}, por: agente}, // 12
+	{tipo: 'portao_pedido', fase: 'narracao', resumo: 'a voz', custo: {servico: 'gemini', dolares: 0.25}, por: agente}, // 12
 	{tipo: 'portao_aprovado', pedido: 12}, // 13
 	{tipo: 'fase_concluida', fase: 'narracao'}, // 14
 ];

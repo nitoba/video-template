@@ -4,12 +4,13 @@ import {verificar, hasherDoDisco} from '../core/artefatos';
 import {auditar, mudancasEntre, statusDoGit, tirarSnapshot, type LeitorDeStatus, type Snapshot} from '../core/auditoria';
 import {humano} from '../core/autores';
 import {contextoDaFase} from '../core/contexto';
+import {textoDoCusto} from '../core/custos';
 import type {Autor} from '../core/esquemas';
 import {ehLegado, type VideoEstado} from '../core/estado';
 import {depsPadrao, FERRAMENTAS, usarFerramenta, type Deps} from '../core/ferramentas';
 import {carregar, ler, temHistorico} from '../core/historico';
 import {carregarPapeis, papelPorNome, type DefPapel} from '../core/papeis';
-import {VARIAVEL_DA_ORIGEM, VARIAVEL_DO_PAPEL, VARIAVEL_DO_VIDEO} from '../core/papel';
+import {renderDoAmbiente, VARIAVEL_DA_ORIGEM, VARIAVEL_DO_PAPEL, VARIAVEL_DO_VIDEO, type RenderJulgado} from '../core/papel';
 import {podeEditar, podeLer, podeRodar, type Veredito} from '../core/regras';
 import {aprovar, listarVideos, pedidosPendentes} from '../core/videos';
 import type {ContextoPi, ExtensionAPI} from './tipos';
@@ -32,7 +33,7 @@ function opcao(args: string[], nome: string): string | undefined {
 	return i >= 0 ? args[i + 1] : undefined;
 }
 
-function autorDe(ctx: ContextoPi, origem: 'estudio' | 'terminal', papel?: string): Autor {
+function autorDe(ctx: ContextoPi, origem: 'estudio' | 'terminal', papel?: string, render?: RenderJulgado): Autor {
 	return {
 		tipo: 'agente',
 		sessao: {
@@ -40,6 +41,7 @@ function autorDe(ctx: ContextoPi, origem: 'estudio' | 'terminal', papel?: string
 			modelo: {provedor: ctx.model?.provider ?? 'desconhecido', id: ctx.model?.id ?? 'desconhecido'},
 			...(papel && {papel}),
 			origem,
+			...(render && {render}),
 		},
 	};
 }
@@ -61,7 +63,8 @@ export function instalar(
 	// Um papel que não existe derruba a carga da extensão: uma sessão que se diz de um papel sem sê-lo não pode seguir como chat comum.
 	const papel: DefPapel | undefined = env[VARIAVEL_DO_PAPEL] ? papelPorNome(carregarPapeis(raiz), env[VARIAVEL_DO_PAPEL]!) : undefined;
 	const origem = env[VARIAVEL_DA_ORIGEM] === 'estudio' ? 'estudio' : 'terminal';
-	const autorDaSessao = (ctx: ContextoPi) => autorDe(ctx, origem, papel?.nome);
+	const render = papel ? renderDoAmbiente(env) : undefined;
+	const autorDaSessao = (ctx: ContextoPi) => autorDe(ctx, origem, papel?.nome, render);
 	let slug: string | undefined = papel ? env[VARIAVEL_DO_VIDEO] : undefined;
 	if (papel && !slug) throw new Error(`${VARIAVEL_DO_PAPEL}=${papel.nome} sem ${VARIAVEL_DO_VIDEO}: uma sessão de papel precisa saber qual é o vídeo.`);
 	// O que estava alterado quando o turno começou, e de qual vídeo: a auditoria compara com isso.
@@ -232,7 +235,7 @@ export function instalar(
 			if (sub === 'continuar') {
 				const alvo = args[0];
 				if (!alvo) {
-					const lista = listarVideos(raiz).map((v) => (v.legado ? `${v.slug} (legado)` : `${v.slug} · ${v.fase}${v.esperando ? ' · espera você' : ''}`));
+					const lista = listarVideos(raiz).map((v) => (v.legado ? `${v.slug} (legado)` : 'ilegivel' in v ? `${v.slug} (histórico ilegível)` : `${v.slug} · ${v.fase}${v.esperando ? ' · espera você' : ''}`));
 					return dizer(`Uso: /video continuar <slug>\n${lista.join('\n') || '(nenhum vídeo)'}`, 'warning');
 				}
 				const e = carregar(alvo, raiz);
@@ -295,7 +298,7 @@ export function instalar(
 				alvo = pendentes.find((p) => rotulo(p) === escolha);
 				if (!alvo) return;
 			}
-			const o = alvo.artefato ? `${alvo.artefato.caminho} (${alvo.artefato.hash.slice(0, 8)})` : alvo.custo ? `${alvo.custo.creditos} créditos (${alvo.custo.servico})` : 'sem arquivo';
+			const o = alvo.artefato ? `${alvo.artefato.caminho} (${alvo.artefato.hash.slice(0, 8)})` : alvo.custo ? textoDoCusto(alvo.custo) : 'sem arquivo';
 			if (!(await ctx.ui.confirm(`Aprovar o portão "${alvo.fase}"?`, `${alvo.resumo}\n${o}`))) return ctx.ui.notify('Nada foi aprovado.', 'info');
 			try {
 				aprovadasAqui.add(aprovar(slug, alvo.pedido, humano(), {raiz}).seq);

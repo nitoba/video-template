@@ -102,11 +102,20 @@ describe('ponte de roteiro', () => {
 	it('comentar entrega o comentário à sessão que publicou o item', async () => {
 		const {ponte, tempo} = nova();
 		await ponte.enviar({tipo: 'assinar', slug: 'validacao-atendimentos-2'});
-		const r = await ponte.enviar({tipo: 'comentar', item: 'prova-31', alvo: {quadro: 200, x: 0.5, y: 0.5, marco: 'painel'}, texto: 'sobe o card'});
+		const r = await ponte.enviar({tipo: 'comentar', slug: 'validacao-atendimentos-2', item: 'prova-31', alvo: {quadro: 200, x: 0.5, y: 0.5, marco: 'painel'}, texto: 'sobe o card'});
 		expect(r.ok).toBe(true);
 		tempo.avancar(1000);
 		const ultimos = ponte.historico('validacao-atendimentos-2').slice(-2);
 		expect(ultimos.map((e) => e.tipo)).toEqual(['comentario', 'comentario_entregue']);
+	});
+
+	it('video_novo com as escolhas do diálogo: o slug que valeu, o formato e a narração no briefing', async () => {
+		const {ponte} = nova();
+		const r = await ponte.enviar({tipo: 'video_novo', titulo: 'Alertas por e-mail', slug: 'reel-de-alertas', pedido: 'p', estilo: 'luz', vertical: true, narracao: false});
+		expect(r).toMatchObject({ok: true, slug: 'reel-de-alertas'});
+		expect(ponte.historico('reel-de-alertas')[0]).toMatchObject({tipo: 'video_criado', briefing: {formato: 'vertical', narracao: false}});
+		await ponte.enviar({tipo: 'video_novo', titulo: 'Padrão', pedido: 'p'});
+		expect(ponte.historico('padrao')[0]).toMatchObject({briefing: {formato: 'horizontal', narracao: true}});
 	});
 
 	it('video_novo cria o vídeo, recusa slug repetido e fechar silencia a ponte', async () => {
@@ -166,6 +175,25 @@ describe('ponte de roteiro: o que as Configurações mandam', () => {
 		expect(ponte.historico('reserva-de-horario').at(-1)).toMatchObject({tipo: 'meta_encerrada', motivo: 'cancelada'});
 	});
 
+	it('a ação meta grava `meta_definida` como humano na sessão, troca a meta anterior e recusa sessão que não existe', async () => {
+		const {ponte, recebidas} = nova();
+		await ponte.enviar({tipo: 'assinar', slug: 'reserva-de-horario'});
+		const sessao = 's-reserva-de-horario';
+		const metas = () => reduzir(ponte.historico('reserva-de-horario') as never, 'reserva-de-horario').metas;
+		expect(await ponte.enviar({tipo: 'meta', sessao: 's-nao-existe', condicao: {tipo: 'proximo_portao'}})).toMatchObject({ok: false});
+
+		expect(await ponte.enviar({tipo: 'meta', sessao, condicao: {tipo: 'conferencia_limpa'}})).toMatchObject({ok: true});
+		expect(ponte.historico('reserva-de-horario').at(-1)).toMatchObject({tipo: 'meta_definida', sessao, condicao: {tipo: 'conferencia_limpa'}, por: {tipo: 'humano'}});
+		expect(recebidas.filter((m) => m.tipo === 'evento').at(-1)).toMatchObject({evento: {tipo: 'meta_definida', sessao}}); // é o que acende o chip
+		expect(metas()).toEqual({[sessao]: {tipo: 'conferencia_limpa'}});
+
+		await ponte.enviar({tipo: 'meta', sessao, condicao: {tipo: 'comentarios_resolvidos', item: 'prova-31'}});
+		expect(metas()).toEqual({[sessao]: {tipo: 'comentarios_resolvidos', item: 'prova-31'}});
+		await ponte.enviar({tipo: 'meta_cancelar', sessao});
+		expect(metas()).toEqual({});
+		expect(recebidas.filter((m) => m.tipo === 'evento').at(-1)).toMatchObject({evento: {tipo: 'meta_encerrada', sessao, motivo: 'cancelada'}}); // e o que o apaga
+	});
+
 	it('o vídeo em que o pi trabalha tem meta enquanto ele anda, e ela acaba quando o portão chega', async () => {
 		const {ponte, tempo} = nova();
 		await ponte.enviar({tipo: 'assinar', slug: 'exportacao-em-lote'});
@@ -204,5 +232,51 @@ describe('ponte de roteiro: o que as Configurações mandam', () => {
 		expect(recebidas.at(-1)).toMatchObject({tipo: 'config', arquivoExiste: false, config: {primeiroUso: {concluido: false}}});
 		await ponte.enviar({tipo: 'config_gravar', config: {modelo: 'claude-opus-5-5', primeiroUso: {concluido: true}}});
 		expect(recebidas.at(-1)).toMatchObject({tipo: 'config', arquivoExiste: true, config: {primeiroUso: {concluido: true}}});
+	});
+
+	it('uma sessão de papel roda ao lado da conversa: id própria, a sessão do vídeo intacta, e termina sozinha; fora da fase do papel é erro', async () => {
+		const {ponte, tempo, recebidas} = nova();
+		await ponte.enviar({tipo: 'assinar', slug: 'validacao-atendimentos-2'});
+		tempo.avancar(300_000);
+		const antes = recebidas.length;
+		const r = await ponte.enviar({tipo: 'sessao_nova', slug: 'validacao-atendimentos-2', papel: 'revisor'});
+		expect(r).toMatchObject({ok: true, slug: 'validacao-atendimentos-2', sessao: expect.stringMatching(/^papel-revisor-/)});
+		tempo.avancar(10_000);
+		const novas = recebidas.slice(antes);
+		const sessoes = novas.filter((m) => m.tipo === 'sessao').map((m) => (m.tipo === 'sessao' ? [m.sessao, m.papel, m.viva] : []));
+		expect(sessoes).toEqual([[r.ok ? r.sessao : '', 'revisor', true], [r.ok ? r.sessao : '', 'revisor', false]]);
+		expect(novas.some((m) => m.tipo === 'agente' && m.sessao === 's-validacao-atendimentos-2')).toBe(false);
+		expect(novas.filter((m) => m.tipo === 'agente').map((m) => (m.tipo === 'agente' ? m.ev.tipo : ''))).toEqual(['turno_inicio', 'ferramenta_inicio', 'ferramenta_fim', 'texto', 'turno_fim']);
+		// A sessão do vídeo continua a mesma e recebe mensagens como antes.
+		expect((await ponte.enviar({tipo: 'mensagem', sessao: 's-validacao-atendimentos-2', texto: 'oi', quando: 'agora'})).ok).toBe(true);
+
+		await ponte.enviar({tipo: 'assinar', slug: 'reserva-de-horario'});
+		expect(await ponte.enviar({tipo: 'sessao_nova', slug: 'reserva-de-horario', papel: 'revisor'})).toMatchObject({ok: false, erro: expect.stringMatching(/só roda nas fases prova, completo/)});
+		expect(await ponte.enviar({tipo: 'sessao_nova', slug: 'validacao-atendimentos-2', papel: 'inexistente'})).toMatchObject({ok: false});
+	});
+
+	it('arquivos_listar responde com os arquivos do vídeo, no mesmo lugar em que um vídeo de verdade os tem, e recusa o que não existe', async () => {
+		const {ponte} = nova();
+		const r = await ponte.enviar({tipo: 'arquivos_listar', slug: 'reserva-de-horario'});
+		expect(r).toMatchObject({ok: true, slug: 'reserva-de-horario'});
+		const arquivos = r.ok ? r.arquivos ?? [] : [];
+		expect(arquivos).toContain('src/videos/reserva-de-horario/tratamento.md');
+		expect(arquivos.some((a) => a.startsWith('public/reserva-de-horario/'))).toBe(true);
+		expect(await ponte.enviar({tipo: 'arquivos_listar', slug: 'nao-existe'})).toEqual({ok: false, erro: 'não há vídeo nao-existe'});
+	});
+
+	it('uma ação que o roteiro recusa volta com ok: false e a frase dele (é o que a faixa de erro mostra)', async () => {
+		const {ponte} = nova();
+		await ponte.enviar({tipo: 'assinar', slug: 'reserva-de-horario'});
+		expect(await ponte.enviar({tipo: 'sessao_nova', slug: 'reserva-de-horario', papel: 'revisor'})).toMatchObject({ok: false, erro: expect.stringContaining('só roda nas fases prova, completo')});
+		expect(await ponte.enviar({tipo: 'aprovar', slug: 'reserva-de-horario', pedido: 99})).toEqual({ok: false, erro: 'não há pedido 99'});
+		expect(await ponte.enviar({tipo: 'meta', sessao: 'sem-sessao', condicao: {tipo: 'proximo_portao'}})).toEqual({ok: false, erro: 'não há sessão sem-sessao'});
+	});
+
+	it('`recusar` faz o roteiro responder com erro a uma ação, sem tocar o resto', async () => {
+		const tempo = agendadorDeMentira();
+		const ponte = criarPonteDeRoteiro(novoRoteiro(), {agendar: tempo.agendar, relogio: () => 1_000_000 + tempo.agora(), recusar: {aprovar: 'Recusada de propósito.'}});
+		expect(await ponte.enviar({tipo: 'aprovar', slug: 'validacao-atendimentos-2', pedido: 1})).toEqual({ok: false, erro: 'Recusada de propósito.'});
+		expect(await ponte.enviar({tipo: 'listar'})).toEqual({ok: true});
 	});
 });

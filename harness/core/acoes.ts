@@ -45,11 +45,15 @@ async function rodarScript(a: Ambiente, script: string, args: string[]) {
 
 // novo
 
-export type PedidoNovo = {slug: string; marca?: string; titulo?: string; estilo?: 'papel' | 'luz'; vertical?: boolean};
+/** As direções visuais do template (guia, "Estilos"): papel é `_modelo`, luz é `_modelo-luz`. */
+export type EstiloDoVideo = 'papel' | 'luz';
+
+/** `narracao: false` nasce o briefing sem voz (`--sem-narracao`); omitido, o padrão do template (com voz). */
+export type PedidoNovo = {slug: string; marca?: string; titulo?: string; estilo?: EstiloDoVideo; vertical?: boolean; narracao?: boolean};
 
 /** `bun run novo`: o próprio script cria a pasta, registra a composição e abre o `historico.jsonl` com `video_criado`. */
 export async function novo(a: Ambiente, p: PedidoNovo): Promise<{saida: string}> {
-	const args = [p.slug, ...(p.marca ? ['--marca', p.marca] : []), ...(p.titulo ? ['--titulo', p.titulo] : []), ...(p.estilo ? ['--estilo', p.estilo] : []), ...(p.vertical ? ['--vertical'] : [])];
+	const args = [p.slug, ...(p.marca ? ['--marca', p.marca] : []), ...(p.titulo ? ['--titulo', p.titulo] : []), ...(p.estilo ? ['--estilo', p.estilo] : []), ...(p.vertical ? ['--vertical'] : []), ...(p.narracao === false ? ['--sem-narracao'] : [])];
 	const r = await rodarScript(a, 'novo', args);
 	return {saida: r.stdout};
 }

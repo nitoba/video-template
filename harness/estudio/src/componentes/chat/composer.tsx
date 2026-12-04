@@ -12,13 +12,16 @@ import { cor, espaco, raio, sombra } from "../../tema/tokens";
 import { anelDeFoco } from "../../tema/derivados";
 import { estiloDeTexto } from "../base/texto";
 import { estilo, type Cor } from "../../tema/estilo";
-import { Botao, Caixa, Icone, Linha, Menu, Texto } from "../base";
+import { Botao, Caixa, Icone, Linha, Menu, Texto, type ItemDeMenu } from "../base";
+import { MAXIMO_NO_MENU_DE_ARQUIVOS } from "./arquivos-do-menu";
 
 export interface ItemDoMenuDoComposer {
   id: string;
   icone: string;
-  /** O que entra no texto: "/aprovar", "tratamento.md". */
+  /** O que entra no texto: "/aprovar", ou o caminho do arquivo ("src/videos/x/tratamento.md"). */
   rotulo: string;
+  /** O que o menu mostra no lugar do `rotulo` (o nome do arquivo, sem a pasta). A busca olha o `rotulo`. */
+  exibir?: string;
   /** Uma linha de apoio: o que o comando faz, a pasta do arquivo. */
   detalhe: string;
 }
@@ -41,7 +44,7 @@ export interface ComposerProps {
   contexto: { percentual: number; rotulo: string };
   /** O pi está respondendo: enviar vira parar. */
   piTrabalhando?: boolean;
-  /** Há uma parada esperando você: enviar fica apagado. */
+  /** Há uma parada esperando você: enviar fica apagado, menos para um comando do menu "/" (`/aprovar` existe para esse momento). */
   paradaPendente?: boolean;
   /** A mensagem que espera na fila, mostrada no topo da caixa. */
   fila?: string;
@@ -51,6 +54,12 @@ export interface ComposerProps {
   /** Os comandos de "/" e os arquivos de "@". Sem lista, o menu não abre. */
   comandos?: readonly ItemDoMenuDoComposer[];
   arquivos?: readonly ItemDoMenuDoComposer[];
+  /** As opções do menu "Meta" (as condições que o pi segue sozinho). Sem lista, o botão não aparece; item desabilitado diz o motivo no `detalhe`. */
+  metas?: readonly ItemDeMenu[];
+  /** Abre o menu "Meta" já aberto (galeria e testes). */
+  metaAbertaInicial?: boolean;
+  /** Uma frase curta embaixo do texto, para dizer por que o que você digitou não fez nada ("Não há parada esperando você."). Some quando o texto muda. */
+  aviso?: string;
   /** Desenha o foco por teclado sem o teclado (galeria e testes). */
   forcarFoco?: boolean;
   testId?: string;
@@ -80,15 +89,17 @@ export function menuDoTexto(valor: string, comandos?: readonly ItemDoMenuDoCompo
   const m = arquivos ? /(^|\s)@(\S*)$/.exec(valor) : null;
   if (arquivos && m) {
     const q = semAcento(m[2] ?? "");
-    const itens = arquivos.filter((a) => semAcento(a.rotulo).includes(q));
+    // O nome do arquivo que começa pelo que se digitou vem antes do que só o tem no meio do caminho; cada grupo segue a ordem da ponte.
+    const nome = (a: ItemDoMenuDoComposer) => semAcento(a.exibir ?? a.rotulo);
+    const achados = arquivos.filter((a) => semAcento(a.rotulo).includes(q));
+    const itens = [...achados.filter((a) => nome(a).startsWith(q)), ...achados.filter((a) => !nome(a).startsWith(q))].slice(0, MAXIMO_NO_MENU_DE_ARQUIVOS);
     return itens.length > 0 ? { tipo: "arquivos", titulo: "Arquivos do vídeo", itens, de: valor.length - (m[2] ?? "").length - 1 } : null;
   }
   return null;
 }
 
-/** O texto depois de escolher um item do menu. */
-export const aplicarItem = (valor: string, menu: MenuAberto, item: ItemDoMenuDoComposer) =>
-  `${valor.slice(0, menu.de)}${menu.tipo === "arquivos" ? "@" : ""}${item.rotulo} `;
+/** O texto depois de escolher um item do menu: o "@" some e o caminho fica no lugar, em texto simples (é o que o pi lê). */
+export const aplicarItem = (valor: string, menu: MenuAberto, item: ItemDoMenuDoComposer) => `${valor.slice(0, menu.de)}${item.rotulo} `;
 
 // ---------------------------------------------------------------------------------------------------------------
 
@@ -132,7 +143,7 @@ function MenuDoComposer({ menu, indice, onIndice, onEscolher, onFechar }: { menu
               )}
             >
               <Icone nome={item.icone} tamanho={16} cor="textMuted" />
-              <Texto tipo="mono" fixo e={{ fontSize: 13 }}>{item.rotulo}</Texto>
+              <Texto tipo="mono" fixo e={{ fontSize: 13 }}>{item.exibir ?? item.rotulo}</Texto>
               <Texto tipo="small" cor="textPlaceholder" truncar fixo e={{ flexGrow: 1, minWidth: 0, marginLeft: 2 }}>{item.detalhe}</Texto>
             </Button>
           ))}
@@ -223,6 +234,33 @@ function ChipDaFila({ texto, onRemover }: { texto: string; onRemover?: () => voi
   );
 }
 
+/** "Meta": abre o menu das condições; o pi segue sozinho até uma delas valer e nunca atravessa um portão. */
+function BotaoDeMeta({ itens, apagado, aberto }: { itens: readonly ItemDeMenu[]; apagado: boolean; aberto: boolean }) {
+  return (
+    <Menu
+      lado="top"
+      largura={360}
+      itens={itens}
+      abertoInicial={aberto}
+      gatilho={({ alternar }) => (
+        <Botao familia="semBorda" tamanho="sm" icone="target" desabilitado={apagado} onClick={alternar} testId="composer-meta" rotuloAcessivel="Definir uma meta para o pi">
+          Meta
+        </Botao>
+      )}
+    />
+  );
+}
+
+/** A frase que explica um comando recusado: discreta, dentro da caixa, onde o olho já está. */
+function AvisoDoComposer({ texto }: { texto: string }) {
+  return (
+    <Linha e={{ alignItems: "center", gap: espaco[2] }} nome="Composer.aviso" testId="composer-aviso">
+      <Icone nome="info" tamanho={14} cor="infoStrong" />
+      <Texto tipo="small" cor="infoText" fixo e={{ flexGrow: 1, minWidth: 0 }}>{texto}</Texto>
+    </Linha>
+  );
+}
+
 function ChipDoModelo({ modelo, modelos, onModelo, apagado }: { modelo: string; modelos: readonly string[]; onModelo?: (m: string) => void; apagado: boolean }) {
   const corDoTexto = apagado ? "textDisabled" : "textMuted";
   const chip = (alternar: () => void) => (
@@ -283,7 +321,10 @@ export function Composer(p: ComposerProps) {
     setIndice(0);
   };
   const temTexto = valor.trim() !== "";
-  const modo: ModoDoEnvio = p.piTrabalhando ? "parar" : temTexto && !p.paradaPendente && !bloqueado && !menu ? "enviar" : "apagado";
+  /** Um comando do menu "/" escrito por inteiro fala com a ponte, não com o pi: a parada pendente não o segura. */
+  const ehComando = p.comandos?.some((c) => c.rotulo === valor.trim().toLowerCase()) ?? false;
+  const seguradoPelaParada = p.paradaPendente === true && !ehComando;
+  const modo: ModoDoEnvio = p.piTrabalhando ? "parar" : temTexto && !seguradoPelaParada && !bloqueado && !menu ? "enviar" : "apagado";
 
   const escolher = (i: number) => {
     const item = menu?.itens[i];
@@ -292,7 +333,7 @@ export function Composer(p: ComposerProps) {
   const enviar = () => {
     if (!temTexto || bloqueado) return;
     if (p.piTrabalhando) p.onEnfileirar?.(valor);
-    else if (!p.paradaPendente) p.onEnviar?.(valor);
+    else if (!seguradoPelaParada) p.onEnviar?.(valor);
     else return;
     if (p.valor === undefined) setInterno("");
   };
@@ -354,9 +395,11 @@ export function Composer(p: ComposerProps) {
           onBlur={() => setFocado(false)}
           style={estilo({ ...estiloDeTexto("chat"), minWidth: 0 }, "Composer.texto")}
         />
+        {p.aviso && <AvisoDoComposer texto={p.aviso} />}
         <Linha e={{ alignItems: "center", gap: espaco[2] }} nome="Composer.barra">
           <ChipDoModelo modelo={p.modelo} modelos={p.modelos ?? [p.modelo]} onModelo={p.onModelo} apagado={bloqueado} />
           <Botao familia="semBorda" tamanho="sm" somenteIcone icone="paperclip" rotuloAcessivel="Anexar" dica="Anexar" desabilitado={bloqueado} onClick={p.onAnexar} />
+          {p.metas && <BotaoDeMeta itens={p.metas} apagado={bloqueado} aberto={p.metaAbertaInicial === true} />}
           <Caixa e={{ flexGrow: 1 }} nome="Composer.espaco" />
           <Medidor percentual={p.contexto.percentual} rotulo={p.contexto.rotulo} apagado={bloqueado} />
           <BotaoDeEnvio modo={modo} onClick={p.piTrabalhando ? p.onParar : enviar} />

@@ -79,4 +79,12 @@ export default [
 		descricao: 'O pi segue sozinho até a condição valer, e o chip acima do composer diz até quando e como cancelar. Uma meta nunca atravessa o portão: a prova espera você.',
 		Conteudo: () => <TelaDeCenario cenario="meta" />,
 	}),
+	definirSecao({
+		...TAMANHO,
+		id: 'tela-falha-de-acao',
+		titulo: '1.9 Vídeo · a ponte recusou uma ação',
+		ordem: 90,
+		descricao: 'Aprovar um pedido que já venceu: a ponte recusa e a faixa no topo diz o que não deu, com a frase dela e o X para dispensar.',
+		Conteudo: () => <TelaDeCenario cenario="padrao" faixa={{tom: 'perigo', titulo: 'Não deu para aprovar', texto: 'O pedido 31 não está pendente.', onFechar: () => {}}} />,
+	}),
 ];

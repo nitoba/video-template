@@ -16,7 +16,7 @@ import {
 	type Passo,
 } from '../../../core/fixtures';
 import {criarAdaptadorFalso, type AdaptadorFalso, type SessaoFalsa} from './adaptador-falso';
-import {pastasDeTeste} from './apoio-de-teste';
+import {comRenderDaProva, pastasDeTeste} from './apoio-de-teste';
 import type {Mensagem, Ponte} from './contrato';
 import {criarPonteReal, MODELO_PADRAO, SEGUE_DA_META, slugificar} from './ponte-real';
 
@@ -89,6 +89,17 @@ describe('listar e assinar', () => {
 		expect(lista).toMatchObject({videos: [{slug: 'antigo', legado: true}, {slug: 'x', legado: false, fase: 'tratamento', esperando: false, gasto: 0}]});
 	});
 
+	it('um histórico ilegível não derruba a lista: o vídeo vem como ilegível e, assinado, o erro diz a linha', async () => {
+		const m = mundo();
+		escrever(m.raiz, 'src/videos/quebrado/historico.jsonl', `${readFileSync(join(m.raiz, 'src/videos/x/historico.jsonl'), 'utf8')}{"seq": 5, "tipo": "custo"}\n`);
+		expect(await m.ponte.enviar({tipo: 'listar'})).toEqual({ok: true});
+		const lista = m.msgs.find((x) => x.tipo === 'lista');
+		expect(lista).toMatchObject({videos: [{slug: 'quebrado', legado: false, ilegivel: true, erro: expect.stringMatching(/historico\.jsonl:5/)}, {slug: 'x', fase: 'tratamento'}]});
+		const r = await m.ponte.enviar({tipo: 'assinar', slug: 'quebrado'});
+		expect(!r.ok && r.erro).toMatch(/historico\.jsonl:5/);
+		expect(await m.ponte.enviar({tipo: 'assinar', slug: 'x'})).toEqual({ok: true, slug: 'x'});
+	});
+
 	it('assinar manda o snapshot do estado e depois cada evento novo, mesmo o que o pi grava em outro processo', async () => {
 		const m = mundo();
 		expect(await m.ponte.enviar({tipo: 'assinar', slug: 'x'})).toEqual({ok: true, slug: 'x'});
@@ -133,7 +144,7 @@ describe('listar e assinar', () => {
 			{tipo: 'sessao_nova', slug: 'antigo'},
 			{tipo: 'sessao_nova', slug: 'antigo', papel: 'revisor'},
 			{tipo: 'pedir_mudanca', slug: 'antigo', pedido: 1, texto: 'x'},
-			{tipo: 'comentar', item: 'tela-1', texto: 'x', slug: 'antigo'},
+			{tipo: 'comentar', slug: 'antigo', item: 'tela-1', texto: 'x'},
 			{tipo: 'aprovar', slug: 'antigo', pedido: 1},
 		] as const) {
 			const r = await m.ponte.enviar(acao);
@@ -145,9 +156,9 @@ describe('listar e assinar', () => {
 });
 
 describe('sessões', () => {
-	it('sessao_nova abre um processo por sessão, com o modelo padrão, o vídeo e um ambiente sem a chave da ElevenLabs', async () => {
+	it('sessao_nova abre um processo por sessão, com o modelo padrão, o vídeo e um ambiente sem a chave da Gemini API', async () => {
 		const antes = {...process.env};
-		process.env.ELEVENLABS_API_KEY = 'sk_secreta';
+		process.env.GEMINI_API_KEY = 'sk_secreta';
 		try {
 			const m = mundo();
 			const r = await m.ponte.enviar({tipo: 'sessao_nova', slug: 'x'});
@@ -156,11 +167,11 @@ describe('sessões', () => {
 			expect(pedido.modelo).toEqual(MODELO_PADRAO);
 			expect(pedido.slug).toBe('x');
 			expect(pedido.cwd).toBe(m.raiz);
-			expect(Object.keys(pedido.env).filter((k) => /eleven/i.test(k))).toEqual([]);
+			expect(Object.keys(pedido.env).filter((k) => /gemini/i.test(k))).toEqual([]);
 			expect(pedido.env.PATH).toBeTruthy();
 			expect(m.msgs.find((x) => x.tipo === 'sessao')).toMatchObject({slug: 'x', sessao: 's1', viva: true});
 		} finally {
-			delete process.env.ELEVENLABS_API_KEY;
+			delete process.env.GEMINI_API_KEY;
 			Object.assign(process.env, antes);
 		}
 	});
@@ -233,8 +244,8 @@ describe('o modelo e o raciocínio das Configurações', () => {
 
 	it('o modelo do revisor das Configurações vale para a sessão do revisor; `do-papel` (o padrão) deixa o do arquivo', async () => {
 		const executar = executorFalso(() => ({stdout: JSON.stringify({type: 'message_end', message: {role: 'assistant', content: [{type: 'text', text: 'ok'}], stopReason: 'stop'}})}));
-		const passos: Passo[] = [ATE_O_TRATAMENTO[0]!, ...(['pedido', 'pasta', 'material', 'tratamento', 'telas'] as const).map((fase) => ({tipo: 'fase_concluida', fase}) as Passo)];
-		const m = mundo(passos, {executar});
+		const r = comRenderDaProva([ATE_O_TRATAMENTO[0]!, ...(['pedido', 'pasta', 'material', 'tratamento', 'telas'] as const).map((fase) => ({tipo: 'fase_concluida', fase}) as Passo)]);
+		const m = mundo(r.passos, {executar, arquivos: r.arquivos});
 		const papel = readFileSync(join(import.meta.dirname, '..', '..', '..', 'papeis', 'revisor.md'), 'utf8').replace(/^modelo: .*$/m, 'modelo: anthropic/claude-sonnet-5-5');
 		escrever(m.raiz, 'harness/papeis/revisor.md', papel);
 		const rodar = async () => {
@@ -406,12 +417,12 @@ describe('aprovar, pedir mudança, comentar', () => {
 		expect((carregar('x', m.raiz) as Estado).portoes.tratamento?.situacao).toBe('mudanca');
 	});
 
-	it('comentar grava o comentário e avisa a sessão que publicou o item, sem precisar do slug', async () => {
+	it('comentar grava o comentário e avisa a sessão que publicou o item', async () => {
 		const m = mundo([...ATE_O_TRATAMENTO, {tipo: 'item_publicado', item: 'tela-1', tipoItem: 'tela', titulo: 'a tela', artefatos: [], sessao: 's1', por: agente}]);
 		await m.ponte.enviar({tipo: 'assinar', slug: 'x'});
 		await m.ponte.enviar({tipo: 'sessao_nova', slug: 'x'});
 		const alvo = {quadro: 12, x: 10, y: 20, marco: 'gancho'};
-		expect(await m.ponte.enviar({tipo: 'comentar', item: 'tela-1', texto: 'troca a cor', alvo})).toEqual({ok: true, slug: 'x'});
+		expect(await m.ponte.enviar({tipo: 'comentar', slug: 'x', item: 'tela-1', texto: 'troca a cor', alvo})).toEqual({ok: true, slug: 'x'});
 		expect(eventosDo(m, 'comentario')[0]).toMatchObject({item: 'tela-1', texto: 'troca a cor', alvo, por: {tipo: 'humano'}});
 		expect(m.sessao().prompts).toHaveLength(1);
 		expect(m.sessao().prompts[0]).toMatch(/Comentário novo \(#6\) em tela-1.*video_estado/);
@@ -421,15 +432,41 @@ describe('aprovar, pedir mudança, comentar', () => {
 	it('comentar num item que a sessão viva não publicou só grava: o dono lê no próximo video_estado', async () => {
 		const m = mundo([...ATE_O_TRATAMENTO, {tipo: 'item_publicado', item: 'tela-1', tipoItem: 'tela', titulo: 'a tela', artefatos: [], sessao: 'outra-sessao', por: agente}]);
 		await m.ponte.enviar({tipo: 'sessao_nova', slug: 'x'});
-		await m.ponte.enviar({tipo: 'comentar', item: 'tela-1', texto: 'troca a cor'});
+		await m.ponte.enviar({tipo: 'comentar', slug: 'x', item: 'tela-1', texto: 'troca a cor'});
 		expect(m.sessao().prompts).toEqual([]);
 		expect((carregar('x', m.raiz) as Estado).comentarios).toHaveLength(1);
 	});
 
-	it('um item que não existe em vídeo nenhum é um erro que diz isso', async () => {
+	it('o comentário vai para o vídeo que a tela mandou, mesmo que outro vídeo tenha um item com o mesmo id', async () => {
+		const passos: Passo[] = [...ATE_O_TRATAMENTO, {tipo: 'item_publicado', item: 'tela-1', tipoItem: 'tela', titulo: 'a tela', artefatos: [], sessao: 's1', por: agente}];
+		const m = mundo(passos);
+		mkdirSync(join(m.raiz, 'src', 'videos', 'y'), {recursive: true});
+		gravarHistorico(m.raiz, 'y', passos);
+		const antes = ler('x', m.raiz).length;
+		expect(await m.ponte.enviar({tipo: 'comentar', slug: 'y', item: 'tela-1', texto: 'só no y'})).toEqual({ok: true, slug: 'y'});
+		expect(ler('y', m.raiz).at(-1)).toMatchObject({tipo: 'comentario', item: 'tela-1', texto: 'só no y'});
+		expect(ler('x', m.raiz)).toHaveLength(antes);
+	});
+
+	it('uma resposta grava `respondeA` e fica ligada ao comentário; responder a um que não está aberto é um erro', async () => {
+		const m = mundo([...ATE_O_TRATAMENTO, {tipo: 'item_publicado', item: 'tela-1', tipoItem: 'tela', titulo: 'a tela', artefatos: [], sessao: 's1', por: agente}]);
+		await m.ponte.enviar({tipo: 'comentar', slug: 'x', item: 'tela-1', texto: 'troca a cor', alvo: {quadro: 12, x: 0.1, y: 0.2, marco: 'gancho'}});
+		expect(await m.ponte.enviar({tipo: 'comentar', slug: 'x', item: 'tela-1', texto: 'e a fonte', respondeA: 6})).toEqual({ok: true, slug: 'x'});
+		expect(m.eventos().at(-1)).toMatchObject({tipo: 'comentario', texto: 'e a fonte', respondeA: 6});
+		expect((carregar('x', m.raiz) as Estado).comentarios.map((c) => [c.seq, c.respondeA])).toEqual([
+			[6, undefined],
+			[7, 6],
+		]);
+		const r = await m.ponte.enviar({tipo: 'comentar', slug: 'x', item: 'tela-1', texto: 'x', respondeA: 99});
+		expect(!r.ok && r.erro).toMatch(/comentário 99 não está aberto/);
+	});
+
+	it('um item que o vídeo não tem é um erro que diz isso, e o histórico não muda', async () => {
 		const m = mundo();
-		const r = await m.ponte.enviar({tipo: 'comentar', item: 'nada', texto: 'x'});
-		expect(!r.ok && r.erro).toMatch(/Não achei o item "nada"/);
+		const antes = m.eventos().length;
+		const r = await m.ponte.enviar({tipo: 'comentar', slug: 'x', item: 'nada', texto: 'x'});
+		expect(!r.ok && r.erro).toMatch(/O vídeo x não tem o item "nada"/);
+		expect(m.eventos()).toHaveLength(antes);
 	});
 });
 
@@ -437,27 +474,28 @@ describe('metas', () => {
 	it('manda "segue" enquanto a condição não vale e não há portão, e para quando o agente pede um portão', async () => {
 		const m = mundo();
 		await m.ponte.enviar({tipo: 'sessao_nova', slug: 'x'});
-		await m.ponte.enviar({tipo: 'meta', sessao: 's1', condicao: {tipo: 'proximo_portao'}});
-		expect(eventosDo(m, 'meta_definida')).toHaveLength(1); // a ponte entrega na hora o que ela mesma grava
 		let turnos = 0;
 		m.sessao().aoReceber = () => {
 			turnos += 1;
 			if (turnos === 2) anexar('x', {tipo: 'portao_pedido', fase: 'tratamento', resumo: 'o tratamento', por: agente}, {raiz: m.raiz});
 			else anexar('x', {tipo: 'decisao', por: agente, texto: `passo ${turnos}`}, {raiz: m.raiz});
 		};
-		await m.ponte.enviar({tipo: 'mensagem', sessao: 's1', texto: 'faça o tratamento', quando: 'agora'});
+		await m.ponte.enviar({tipo: 'meta', sessao: 's1', condicao: {tipo: 'proximo_portao'}}); // com o pi parado, ele segue na hora
+		expect(eventosDo(m, 'meta_definida')).toHaveLength(1); // a ponte entrega na hora o que ela mesma grava
 		await ate(() => m.sessao().prompts.length === 2 && !m.sessao().emTurno);
 		await new Promise((ok) => setTimeout(ok, 80));
-		expect(m.sessao().prompts).toEqual(['faça o tratamento', SEGUE_DA_META]);
+		expect(m.sessao().prompts).toEqual([SEGUE_DA_META, SEGUE_DA_META]);
 		expect(m.agente().filter((e) => e.tipo === 'erro')).toEqual([]);
 		expect(m.eventos().filter((e) => e.tipo === 'meta_definida')).toHaveLength(1);
 	});
 
-	it('uma meta nunca atravessa um portão: com o pedido esperando, não manda "segue" mesmo que a condição seja outra', async () => {
+	it('uma meta nunca atravessa um portão: com o pedido esperando e o pi parado, ela é recusada na hora, dizendo por quê', async () => {
 		const w = esperandoOTratamento();
 		const m = mundo(w.passos, {arquivos: w.arquivos});
 		await m.ponte.enviar({tipo: 'sessao_nova', slug: 'x'});
-		await m.ponte.enviar({tipo: 'meta', sessao: 's1', condicao: {tipo: 'conferencia_limpa'}});
+		const r = await m.ponte.enviar({tipo: 'meta', sessao: 's1', condicao: {tipo: 'conferencia_limpa'}});
+		expect(!r.ok && r.erro).toMatch(/O portão "tratamento" \(pedido 5\) espera você, e uma meta nunca atravessa portão/);
+		expect(m.eventos().some((e) => e.tipo === 'meta_definida')).toBe(false);
 		await m.ponte.enviar({tipo: 'mensagem', sessao: 's1', texto: 'continue', quando: 'agora'});
 		await ate(() => m.agente().some((e) => e.tipo === 'turno_fim'));
 		await new Promise((ok) => setTimeout(ok, 80));
@@ -468,9 +506,30 @@ describe('metas', () => {
 		const m = mundo();
 		await m.ponte.enviar({tipo: 'sessao_nova', slug: 'x'});
 		await m.ponte.enviar({tipo: 'meta', sessao: 's1', condicao: {tipo: 'conferencia_limpa'}});
-		await m.ponte.enviar({tipo: 'mensagem', sessao: 's1', texto: 'faça', quando: 'agora'});
 		await ate(() => m.agente().some((e) => e.tipo === 'erro' && /A meta parou/.test(e.texto)));
-		expect(m.sessao().prompts).toEqual(['faça', SEGUE_DA_META, SEGUE_DA_META]);
+		expect(m.sessao().prompts).toEqual([SEGUE_DA_META, SEGUE_DA_META]);
+	});
+
+	it('uma meta que já vale, definida com o pi parado, é recusada dizendo isso, e nada é gravado', async () => {
+		const m = mundo();
+		await m.ponte.enviar({tipo: 'sessao_nova', slug: 'x'});
+		const r = await m.ponte.enviar({tipo: 'meta', sessao: 's1', condicao: {tipo: 'comentarios_resolvidos', item: 'nenhum'}});
+		expect(!r.ok && r.erro).toMatch(/já vale agora/);
+		expect(m.eventos().some((e) => e.tipo === 'meta_definida')).toBe(false);
+		expect(m.sessao().prompts).toEqual([]);
+	});
+
+	it('com um turno em curso, a meta só vale no fim dele: nada de turno a mais na hora', async () => {
+		const m = mundo();
+		await m.ponte.enviar({tipo: 'sessao_nova', slug: 'x'});
+		m.sessao().automatica = false;
+		await m.ponte.enviar({tipo: 'mensagem', sessao: 's1', texto: 'faça', quando: 'agora'});
+		await ate(() => m.sessao().emTurno);
+		expect(await m.ponte.enviar({tipo: 'meta', sessao: 's1', condicao: {tipo: 'conferencia_limpa'}})).toMatchObject({ok: true});
+		expect(m.sessao().prompts).toEqual(['faça']);
+		m.sessao().concluir();
+		await ate(() => m.sessao().prompts.length === 2);
+		expect(m.sessao().prompts).toEqual(['faça', SEGUE_DA_META]);
 	});
 });
 
@@ -484,25 +543,28 @@ describe('metas: cancelar, cumprir e o que o histórico guarda', () => {
 		expect(await m.ponte.enviar({tipo: 'meta_cancelar', sessao: 's1'})).toMatchObject({ok: true});
 		expect(encerradas(m)).toEqual([]);
 
-		await m.ponte.enviar({tipo: 'meta', sessao: 's1', condicao: {tipo: 'conferencia_limpa'}});
+		m.sessao().automatica = false; // o turno do "Segue." fica aberto até o teste fechá-lo
+		await m.ponte.enviar({tipo: 'meta', sessao: 's1', condicao: {tipo: 'conferencia_limpa'}}); // o pi parado segue na hora: um "Segue."
 		expect(metasDoEstado(m)).toEqual({s1: {tipo: 'conferencia_limpa'}});
 		expect(await m.ponte.enviar({tipo: 'meta_cancelar', sessao: 's1'})).toMatchObject({ok: true, sessao: 's1', slug: 'x'});
 		expect(encerradas(m)).toEqual(['cancelada']);
 		expect(metasDoEstado(m)).toEqual({});
 		await ate(() => eventosDo(m, 'meta_encerrada').length === 1); // a tela recebe o evento: o chip some
+		m.sessao().concluir();
+		m.sessao().automatica = true;
+		await ate(() => m.agente().filter((e) => e.tipo === 'turno_fim').length === 1);
 
 		await m.ponte.enviar({tipo: 'mensagem', sessao: 's1', texto: 'faça', quando: 'agora'});
-		await ate(() => m.agente().some((e) => e.tipo === 'turno_fim'));
+		await ate(() => m.agente().filter((e) => e.tipo === 'turno_fim').length === 2);
 		await new Promise((ok) => setTimeout(ok, 80));
-		expect(m.sessao().prompts).toEqual(['faça']); // sem "Segue."
+		expect(m.sessao().prompts).toEqual([SEGUE_DA_META, 'faça']); // e nenhum "Segue." depois do cancelamento
 	});
 
 	it('uma meta que vale (o agente pediu o portão) acaba como cumprida', async () => {
 		const m = mundo();
 		await m.ponte.enviar({tipo: 'sessao_nova', slug: 'x'});
-		await m.ponte.enviar({tipo: 'meta', sessao: 's1', condicao: {tipo: 'proximo_portao'}});
 		m.sessao().aoReceber = () => void anexar('x', {tipo: 'portao_pedido', fase: 'tratamento', resumo: 'o tratamento', por: agente}, {raiz: m.raiz});
-		await m.ponte.enviar({tipo: 'mensagem', sessao: 's1', texto: 'faça o tratamento', quando: 'agora'});
+		await m.ponte.enviar({tipo: 'meta', sessao: 's1', condicao: {tipo: 'proximo_portao'}});
 		await ate(() => encerradas(m).length === 1);
 		expect(encerradas(m)).toEqual(['cumprida']);
 		expect(metasDoEstado(m)).toEqual({});
@@ -512,7 +574,6 @@ describe('metas: cancelar, cumprir e o que o histórico guarda', () => {
 		const m = mundo();
 		await m.ponte.enviar({tipo: 'sessao_nova', slug: 'x'});
 		await m.ponte.enviar({tipo: 'meta', sessao: 's1', condicao: {tipo: 'conferencia_limpa'}});
-		await m.ponte.enviar({tipo: 'mensagem', sessao: 's1', texto: 'faça', quando: 'agora'});
 		await ate(() => encerradas(m).length === 1);
 		expect(encerradas(m)).toEqual(['desistiu']);
 	});
@@ -520,6 +581,7 @@ describe('metas: cancelar, cumprir e o que o histórico guarda', () => {
 	it('parar encerra a meta no histórico, não só na memória', async () => {
 		const m = mundo();
 		await m.ponte.enviar({tipo: 'sessao_nova', slug: 'x'});
+		m.sessao().automatica = false;
 		await m.ponte.enviar({tipo: 'meta', sessao: 's1', condicao: {tipo: 'proximo_portao'}});
 		await m.ponte.enviar({tipo: 'parar', sessao: 's1'});
 		expect(encerradas(m)).toEqual(['cancelada']);
@@ -754,7 +816,7 @@ describe('auditoria no fim do turno', () => {
 		it('apaga o arquivo que o agente criou, e registra a decisão', async () => {
 			const m = mundo();
 			const veto = await turnoComVeto(m, () => escrever(m.raiz, CENA, 'novo'));
-			expect(await m.ponte.enviar({tipo: 'desfazer_veto', veto})).toEqual({ok: true, slug: 'x'});
+			expect(await m.ponte.enviar({tipo: 'desfazer_veto', slug: 'x', veto})).toEqual({ok: true, slug: 'x'});
 			expect(existsSync(join(m.raiz, CENA))).toBe(false);
 			expect(m.eventos().at(-1)).toMatchObject({tipo: 'decisao', por: {tipo: 'humano'}, onde: CENA});
 		});
@@ -762,7 +824,7 @@ describe('auditoria no fim do turno', () => {
 		it('devolve ao que o git guarda o arquivo que estava limpo e o agente alterou', async () => {
 			const m = mundo(ATE_O_TRATAMENTO, {arquivos: {[CENA]: 'versão commitada\n'}});
 			const veto = await turnoComVeto(m, () => writeFileSync(join(m.raiz, CENA), 'versão do agente\n'));
-			await m.ponte.enviar({tipo: 'desfazer_veto', veto});
+			await m.ponte.enviar({tipo: 'desfazer_veto', slug: 'x', veto});
 			expect(readFileSync(join(m.raiz, CENA), 'utf8')).toBe('versão commitada\n');
 		});
 
@@ -770,16 +832,134 @@ describe('auditoria no fim do turno', () => {
 			const m = mundo(ATE_O_TRATAMENTO, {arquivos: {[CENA]: 'versão commitada\n'}});
 			writeFileSync(join(m.raiz, CENA), 'trabalho do humano, sem commit\n');
 			const veto = await turnoComVeto(m, () => writeFileSync(join(m.raiz, CENA), 'versão do agente\n'));
-			await m.ponte.enviar({tipo: 'desfazer_veto', veto});
+			await m.ponte.enviar({tipo: 'desfazer_veto', slug: 'x', veto});
 			expect(readFileSync(join(m.raiz, CENA), 'utf8')).toBe('trabalho do humano, sem commit\n');
+		});
+
+		/** Fecha a ponte e abre outra na mesma raiz e nas mesmas pastas: o Estúdio reiniciado. */
+		async function reiniciar(m: Mundo): Promise<Mundo> {
+			await m.ponte.fechar();
+			const adaptador = criarAdaptadorFalso(['s2']);
+			const ponte = criarPonteReal({raiz: m.raiz, criarAdaptador: adaptador.criar, intervaloDaVigiaMs: 40, humano, pastas: m.pastas});
+			abertas.push(ponte);
+			const msgs: Mensagem[] = [];
+			ponte.assinar((x) => msgs.push(x));
+			return {...m, ponte, adaptador, msgs, sessao: () => adaptador.ultima()};
+		}
+
+		it('depois de reiniciar o Estúdio, desfazer ainda devolve o que o humano tinha (o "antes" está em disco, fora do repositório)', async () => {
+			const m = mundo(ATE_O_TRATAMENTO, {arquivos: {[CENA]: 'versão commitada\n'}});
+			writeFileSync(join(m.raiz, CENA), 'trabalho do humano, sem commit\n');
+			const veto = await turnoComVeto(m, () => writeFileSync(join(m.raiz, CENA), 'versão do agente\n'));
+			const novo = await reiniciar(m);
+			expect(await novo.ponte.enviar({tipo: 'desfazer_veto', slug: 'x', veto})).toEqual({ok: true, slug: 'x'});
+			expect(readFileSync(join(m.raiz, CENA), 'utf8')).toBe('trabalho do humano, sem commit\n');
+			expect(spawnSync('git', ['status', '--porcelain'], {cwd: m.raiz, encoding: 'utf8'}).stdout).not.toMatch(/desfazer/); // nada novo no repositório
+		});
+
+		it('depois de reiniciar, apaga o arquivo que o agente criou e devolve o que o git guardava, cada veto por si', async () => {
+			const m = mundo(ATE_O_TRATAMENTO, {arquivos: {[CENA]: 'versão commitada\n'}});
+			const criado = 'src/videos/x/cena-extra.tsx';
+			await turnoComVeto(m, () => {
+				writeFileSync(join(m.raiz, CENA), 'versão do agente\n');
+				escrever(m.raiz, criado, 'novo');
+			});
+			await ate(() => eventosDo(m, 'veto').length >= 2);
+			const novo = await reiniciar(m);
+			for (const v of eventosDo(m, 'veto')) expect(await novo.ponte.enviar({tipo: 'desfazer_veto', slug: 'x', veto: v.seq})).toMatchObject({ok: true});
+			expect(readFileSync(join(m.raiz, CENA), 'utf8')).toBe('versão commitada\n');
+			expect(existsSync(join(m.raiz, criado))).toBe(false);
+		});
+
+		it('recusa se o arquivo mudou de novo depois do turno (do humano ou de outro turno), e não toca no que veio depois', async () => {
+			const m = mundo(ATE_O_TRATAMENTO, {arquivos: {[CENA]: 'versão commitada\n'}});
+			const veto = await turnoComVeto(m, () => writeFileSync(join(m.raiz, CENA), 'versão do agente\n'));
+			writeFileSync(join(m.raiz, CENA), 'e o humano mexeu depois\n');
+			const novo = await reiniciar(m);
+			const r = await novo.ponte.enviar({tipo: 'desfazer_veto', slug: 'x', veto});
+			expect(!r.ok && r.erro).toMatch(/mudou depois do turno/);
+			expect(readFileSync(join(m.raiz, CENA), 'utf8')).toBe('e o humano mexeu depois\n');
+			expect(m.eventos().some((e) => e.tipo === 'decisao')).toBe(false);
+			// voltando o arquivo ao que o turno deixou, desfazer volta a valer
+			writeFileSync(join(m.raiz, CENA), 'versão do agente\n');
+			expect(await novo.ponte.enviar({tipo: 'desfazer_veto', slug: 'x', veto})).toMatchObject({ok: true});
+			expect(readFileSync(join(m.raiz, CENA), 'utf8')).toBe('versão commitada\n');
+		});
+
+		it('depois de reiniciar, o snapshot diz quais vetos ainda se desfazem; manter tira o veto da lista', async () => {
+			const m = mundo(ATE_O_TRATAMENTO, {arquivos: {[CENA]: 'versão commitada\n'}});
+			const veto = await turnoComVeto(m, () => writeFileSync(join(m.raiz, CENA), 'versão do agente\n'));
+			const novo = await reiniciar(m);
+			const desfaziveis = async () => {
+				novo.msgs.length = 0;
+				await novo.ponte.enviar({tipo: 'assinar', slug: 'x'});
+				const s = novo.msgs.find((x) => x.tipo === 'snapshot');
+				return s?.tipo === 'snapshot' ? s.desfaziveis : undefined;
+			};
+			expect(await desfaziveis()).toEqual([veto]);
+			writeFileSync(join(m.raiz, CENA), 'o humano mexeu depois\n');
+			expect(await desfaziveis()).toEqual([]); // o arquivo mudou: desfazer não vale mais, e o botão não volta
+			writeFileSync(join(m.raiz, CENA), 'versão do agente\n');
+			expect(await novo.ponte.enviar({tipo: 'veto_manter', slug: 'x', veto})).toMatchObject({ok: true});
+			expect(await desfaziveis()).toEqual([]);
+			expect(readFileSync(join(m.raiz, CENA), 'utf8')).toBe('versão do agente\n'); // manter não mexe no arquivo
+		});
+
+		it('desfazer duas vezes: a segunda não acha mais o que desfazer', async () => {
+			const m = mundo();
+			const veto = await turnoComVeto(m, () => escrever(m.raiz, CENA, 'novo'));
+			expect(await m.ponte.enviar({tipo: 'desfazer_veto', slug: 'x', veto})).toMatchObject({ok: true});
+			const novo = await reiniciar(m);
+			const de_novo = await novo.ponte.enviar({tipo: 'desfazer_veto', slug: 'x', veto});
+			expect(!de_novo.ok && de_novo.erro).toMatch(/Não há o que desfazer/);
+		});
+
+		it('se o HEAD andou depois do turno (alguém commitou o veto), volta ao blob de antes do turno, não ao HEAD de agora', async () => {
+			const m = mundo(ATE_O_TRATAMENTO, {arquivos: {[CENA]: 'versão commitada\n'}});
+			const veto = await turnoComVeto(m, () => writeFileSync(join(m.raiz, CENA), 'versão do agente\n'));
+			git(m.raiz, 'commit', '-q', '-am', 'commitou o que o agente fez');
+			const novo = await reiniciar(m);
+			expect(await novo.ponte.enviar({tipo: 'desfazer_veto', slug: 'x', veto})).toMatchObject({ok: true});
+			expect(readFileSync(join(m.raiz, CENA), 'utf8')).toBe('versão commitada\n');
+		});
+
+		it('dois vetos com o mesmo motivo no mesmo arquivo: cada um desfaz o seu turno, e o primeiro não devolve o estado do segundo', async () => {
+			const m = mundo(ATE_O_TRATAMENTO, {arquivos: {[CENA]: 'A\n'}});
+			const primeiro = await turnoComVeto(m, () => writeFileSync(join(m.raiz, CENA), 'B\n'));
+			m.sessao().aoReceber = () => writeFileSync(join(m.raiz, CENA), 'C\n');
+			await m.ponte.enviar({tipo: 'mensagem', sessao: 's1', texto: 'de novo', quando: 'agora'});
+			await ate(() => eventosDo(m, 'veto').length >= 2);
+			const [v1, v2] = eventosDo(m, 'veto');
+			expect(v1!.seq).toBe(primeiro);
+			expect(v1?.tipo === 'veto' && v1.motivo).toBe(v2?.tipo === 'veto' && v2.motivo); // o mesmo texto: só o seq os separa
+
+			const r = await m.ponte.enviar({tipo: 'desfazer_veto', slug: 'x', veto: v1!.seq});
+			expect(!r.ok && r.erro).toMatch(/mudou depois do turno/); // o arquivo é C: voltar a A apagaria o turno 2
+			expect(readFileSync(join(m.raiz, CENA), 'utf8')).toBe('C\n');
+
+			expect(await m.ponte.enviar({tipo: 'desfazer_veto', slug: 'x', veto: v2!.seq})).toMatchObject({ok: true});
+			expect(readFileSync(join(m.raiz, CENA), 'utf8')).toBe('B\n'); // o turno 2 desfeito: volta ao que ele encontrou
+			expect(await m.ponte.enviar({tipo: 'desfazer_veto', slug: 'x', veto: v1!.seq})).toMatchObject({ok: true});
+			expect(readFileSync(join(m.raiz, CENA), 'utf8')).toBe('A\n');
+		});
+
+		it('o HEAD de antes é o do começo do turno: um commit no meio dele não vira o "antes"', async () => {
+			const m = mundo(ATE_O_TRATAMENTO, {arquivos: {[CENA]: 'versão commitada\n'}});
+			const veto = await turnoComVeto(m, () => {
+				writeFileSync(join(m.raiz, CENA), 'primeira do agente\n');
+				git(m.raiz, 'commit', '-q', '-am', 'o agente commitou no meio do turno');
+				writeFileSync(join(m.raiz, CENA), 'segunda do agente\n');
+			});
+			expect(await m.ponte.enviar({tipo: 'desfazer_veto', slug: 'x', veto})).toMatchObject({ok: true});
+			expect(readFileSync(join(m.raiz, CENA), 'utf8')).toBe('versão commitada\n');
 		});
 
 		it('recusa o que não é um veto da auditoria, e o que a ponte não guardou como desfazer', async () => {
 			const m = mundo();
-			const nao = await m.ponte.enviar({tipo: 'desfazer_veto', veto: 1, slug: 'x'});
+			const nao = await m.ponte.enviar({tipo: 'desfazer_veto', slug: 'x', veto: 1});
 			expect(!nao.ok && nao.erro).toMatch(/não é um veto da auditoria/);
 			registrarVeto('x', agente, {ferramenta: 'auditoria', motivo: `${CENA}: x`, camada: 'auditoria'}, {raiz: m.raiz}); // de antes de a ponte abrir
-			const sem = await m.ponte.enviar({tipo: 'desfazer_veto', veto: 5, slug: 'x'});
+			const sem = await m.ponte.enviar({tipo: 'desfazer_veto', slug: 'x', veto: 5});
 			expect(!sem.ok && sem.erro).toMatch(/Não há o que desfazer/);
 		});
 	});
@@ -830,6 +1010,40 @@ describe('video_novo', () => {
 		expect(m.adaptador.sessoes).toHaveLength(0);
 	});
 
+	it('as escolhas do diálogo (slug, estilo, formato, narração) chegam ao bun run novo como flags, não só no texto do pedido', async () => {
+		const executar = executorFalso(({args}, cwd) => {
+			mkdirSync(join(cwd, 'src', 'videos', args[2]!), {recursive: true});
+			gravarHistorico(cwd, args[2]!, [ATE_O_TRATAMENTO[0]!]);
+		});
+		const m = mundo(ATE_O_TRATAMENTO, {executar, ids: ['nova']});
+		const r = await m.ponte.enviar({tipo: 'video_novo', pedido: 'p', titulo: 'Alertas por e-mail', slug: 'reel-de-alertas', marca: 'pectrace', estilo: 'luz', vertical: true, narracao: false});
+		expect(r).toMatchObject({ok: true, slug: 'reel-de-alertas'});
+		expect(executar.chamadas[0]).toMatchObject({
+			comando: 'bun',
+			args: ['run', 'novo', 'reel-de-alertas', '--marca', 'pectrace', '--titulo', 'Alertas por e-mail', '--estilo', 'luz', '--vertical', '--sem-narracao'],
+		});
+	});
+
+	it('com tudo no padrão, nenhuma flag a mais (horizontal, com voz, papel)', async () => {
+		const executar = executorFalso(({args}, cwd) => {
+			mkdirSync(join(cwd, 'src', 'videos', args[2]!), {recursive: true});
+			gravarHistorico(cwd, args[2]!, [ATE_O_TRATAMENTO[0]!]);
+		});
+		const m = mundo(ATE_O_TRATAMENTO, {executar, ids: ['nova']});
+		await m.ponte.enviar({tipo: 'video_novo', pedido: 'p', titulo: 'Padrão', vertical: false, narracao: true});
+		expect(executar.chamadas[0]!.args).toEqual(['run', 'novo', 'padrao', '--titulo', 'Padrão']);
+	});
+
+	it('o slug escolhido que já existe é recusado (a ponte não renomeia por baixo), e um que não serve de pasta também', async () => {
+		const executar = executorFalso();
+		const m = mundo(ATE_O_TRATAMENTO, {executar});
+		const existe = await m.ponte.enviar({tipo: 'video_novo', pedido: 'p', titulo: 'X', slug: 'x'});
+		expect(!existe.ok && existe.erro).toMatch(/src\/videos\/x já existe/);
+		const feio = await m.ponte.enviar({tipo: 'video_novo', pedido: 'p', titulo: 'X', slug: '../fora'});
+		expect(!feio.ok && feio.erro).toMatch(/não serve de nome de pasta/);
+		expect(executar.chamadas).toHaveLength(0);
+	});
+
 	it('slugificar tira acento e símbolo', () => {
 		expect(slugificar('  Validação do Cartão — 2ª versão! ')).toBe('validacao-do-cartao-2a-versao');
 		expect(slugificar('???')).toBe('video');
@@ -844,17 +1058,15 @@ describe('papéis', () => {
 				JSON.stringify({type: 'message_end', message: {role: 'assistant', content: [{type: 'text', text: 'Revisão feita.'}], stopReason: 'stop'}}),
 			].join('\n'),
 		}));
-		const m = mundo(
-			[
-				...ATE_O_TRATAMENTO.slice(0, 1),
-				{tipo: 'fase_concluida', fase: 'pedido'},
-				{tipo: 'fase_concluida', fase: 'pasta'},
-				{tipo: 'fase_concluida', fase: 'material'},
-				{tipo: 'fase_concluida', fase: 'tratamento'},
-				{tipo: 'fase_concluida', fase: 'telas'},
-			],
-			{executar},
-		);
+		const comRender = comRenderDaProva([
+			...ATE_O_TRATAMENTO.slice(0, 1),
+			{tipo: 'fase_concluida', fase: 'pedido'},
+			{tipo: 'fase_concluida', fase: 'pasta'},
+			{tipo: 'fase_concluida', fase: 'material'},
+			{tipo: 'fase_concluida', fase: 'tratamento'},
+			{tipo: 'fase_concluida', fase: 'telas'},
+		]);
+		const m = mundo(comRender.passos, {executar, arquivos: comRender.arquivos});
 		escrever(m.raiz, 'harness/papeis/revisor.md', readFileSync(join(import.meta.dirname, '..', '..', '..', 'papeis', 'revisor.md'), 'utf8'));
 		const r = await m.ponte.enviar({tipo: 'sessao_nova', slug: 'x', papel: 'revisor'});
 		expect(r).toMatchObject({ok: true, slug: 'x'});
@@ -906,5 +1118,32 @@ describe('fechar', () => {
 		cancelar();
 		await m.ponte.enviar({tipo: 'listar'});
 		expect(vistos).toHaveLength(1);
+	});
+});
+
+describe('arquivos do vídeo (o menu "@")', () => {
+	it('arquivos_listar devolve os arquivos de src/videos/<slug>/ e as capturas de public/<slug>/, sem o histórico de dotfiles', async () => {
+		const m = mundo(ATE_O_TRATAMENTO, {arquivos: {'src/videos/x/tratamento.md': '# t', 'src/videos/x/.aprovados/a1.md': 'v', 'public/x/telas/lista.png': 'png'}});
+		const r = await m.ponte.enviar({tipo: 'arquivos_listar', slug: 'x'});
+		expect(r).toMatchObject({ok: true, slug: 'x'});
+		const arquivos = r.ok ? r.arquivos : undefined;
+		expect(arquivos).toContain('src/videos/x/tratamento.md');
+		expect(arquivos).toContain('src/videos/x/README.md');
+		expect(arquivos).toContain('public/x/telas/lista.png');
+		expect(arquivos!.some((a) => a.includes('.aprovados'))).toBe(false);
+		expect(arquivos!.indexOf('src/videos/x/tratamento.md')).toBeLessThan(arquivos!.indexOf('public/x/telas/lista.png'));
+	});
+
+	it('um vídeo que não existe, ou um slug que tenta sair da pasta, é recusado com a frase da ponte', async () => {
+		const m = mundo();
+		expect(await m.ponte.enviar({tipo: 'arquivos_listar', slug: 'fantasma'})).toEqual({ok: false, erro: 'Não há o vídeo fantasma em src/videos/.'});
+		expect(await m.ponte.enviar({tipo: 'arquivos_listar', slug: '../x'})).toMatchObject({ok: false});
+	});
+
+	it('lista sem gravar nada: o histórico do vídeo fica como estava', async () => {
+		const m = mundo();
+		const antes = m.eventos().length;
+		await m.ponte.enviar({tipo: 'arquivos_listar', slug: 'x'});
+		expect(m.eventos().length).toBe(antes);
 	});
 });

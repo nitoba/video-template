@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 // Cria um vídeo novo a partir de src/videos/_modelo, registra a composição e abre o historico.jsonl (video_criado,
 // autor humano: o usuário do sistema). Roda no bun porque importa o core do harness, que é TypeScript.
-// Uso: bun run novo <slug> --marca <agrotrace|pectrace|checkwork> --titulo "Título do vídeo" [--estilo papel|luz] [--vertical]
+// Uso: bun run novo <slug> --marca <agrotrace|pectrace|checkwork> --titulo "Título do vídeo" [--estilo papel|luz] [--vertical] [--sem-narracao]
 // Estilos (guia, seção "Estilos"): papel (padrão, _modelo) e luz (_modelo-luz, componentes soltos e luz da marca).
 import {spawnSync} from 'node:child_process';
 import {cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync} from 'node:fs';
@@ -19,6 +19,7 @@ const opt = (k, d) => {
 };
 const marca = opt('marca', 'agrotrace');
 const vertical = args.includes('--vertical');
+const narracao = !args.includes('--sem-narracao');
 const ESTILOS = {papel: '_modelo', luz: '_modelo-luz'};
 const estilo = opt('estilo', 'papel');
 if (!(estilo in ESTILOS)) {
@@ -72,7 +73,7 @@ registrar(
 			repositorio: '',
 			marca,
 			titulo,
-			narracao: true,
+			narracao,
 			publico: 'cliente final',
 			duracao: 60,
 			formato: vertical ? 'vertical' : 'horizontal',
@@ -80,7 +81,7 @@ registrar(
 			obrigatorio: [],
 			padroesAplicados: [
 				'pedido, feature e repositório: vazios até o briefing (briefing_atualizar)',
-				'narração: sim (padrão do template; mude se o vídeo for sem voz)',
+				narracao ? 'narração: sim (padrão do template; mude se o vídeo for sem voz)' : 'narração: não (pedido com --sem-narracao)',
 				'público: cliente final (padrão da skill novo-video)',
 				'duração: 60 s (a prova tem de 15 a 20 s)',
 				vertical ? 'formato: vertical 1080×1920 (pedido com --vertical)' : 'formato: horizontal 1920×1080 (padrão)',

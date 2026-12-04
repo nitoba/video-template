@@ -4,15 +4,22 @@ import {afterEach, describe, expect, it} from 'vitest';
 import type {Executor} from './acoes';
 import {artefatoDe} from './artefatos';
 import type {Autor} from './esquemas';
-import {pendentesDa, textoDoComentario, type Estado} from './estado';
+import {alcanceDaFase, pendentesDa, textoDoComentario, type Estado} from './estado';
 import {ehLegado} from './estado';
 import {usarFerramenta, type Resultado} from './ferramentas';
 import {agente, ATE_A_PROVA, ATE_O_COMPLETO, escrever, executorFalso, gravarHistorico, humano, limparRaizes, raizDeTeste, revisor, type Passo} from './fixtures';
 import {carregar, ler, RAIZ_PADRAO} from './historico';
 import {agenteDoTerminal} from './autores';
+import {renderDoAmbiente} from './papel';
 
 afterEach(limparRaizes);
 
+/** O revisor como `rodarPapel` o abre: preso ao render vigente (seq e hash). */
+const revisorDe = (m: {estado(): Estado}): Autor => {
+	const e = m.estado();
+	const r = e.renders[alcanceDaFase(e)]!;
+	return {tipo: 'agente', sessao: {...(revisor as Extract<Autor, {tipo: 'agente'}>).sessao, render: {seq: r.seq, hash: r.artefato.hash}}};
+};
 const outroPapel: Autor = {tipo: 'agente', sessao: {...(revisor as Extract<Autor, {tipo: 'agente'}>).sessao, id: 'dir-1', papel: 'diretor'}};
 const ARQUIVO_DO_REVISOR = readFileSync(join(RAIZ_PADRAO, 'harness', 'papeis', 'revisor.md'), 'utf8');
 
@@ -104,7 +111,7 @@ describe('revisao_registrar só existe para o papel revisor', () => {
 		const m = await naProvaComRender();
 		recusa(await m.usar('revisao_pedir', {}, revisor));
 		expect(m.eventos().at(-1)).toMatchObject({tipo: 'veto', ferramenta: 'revisao_pedir', motivo: expect.stringMatching(/um papel não chama outro/)});
-		ok(await m.usar('revisao_registrar', entrada, revisor));
+		ok(await m.usar('revisao_registrar', entrada, revisorDe(m)));
 	});
 });
 
@@ -112,13 +119,14 @@ describe('os achados viram comentários no item do render e chegam a quem o publ
 	it('um item revisao e um comentário por achado, no item do render', async () => {
 		const m = await naProvaComRender();
 		const render = m.estado().renders.prova!;
-		const r = ok(await m.usar('revisao_registrar', {veredito: 'refazer', achados: [achadoAlto, achadoBaixo]}, revisor));
+		const preso = revisorDe(m);
+		const r = ok(await m.usar('revisao_registrar', {veredito: 'refazer', achados: [achadoAlto, achadoBaixo]}, preso));
 		expect(r.texto).toMatch(/Revisão do render \d+: refazer, 2 achados/);
 
 		const eventos = m.eventos();
 		const comentarios = eventos.filter((e) => e.tipo === 'comentario');
 		expect(comentarios).toEqual([
-			expect.objectContaining({item: `prova-${render.seq}`, texto: 'texto cortado na borda direita', revisao: {gravidade: 'alta', quadro: 126, marco: 'gancho'}, por: revisor}),
+			expect.objectContaining({item: `prova-${render.seq}`, texto: 'texto cortado na borda direita', revisao: {gravidade: 'alta', quadro: 126, marco: 'gancho'}, por: preso}),
 			expect.objectContaining({item: `prova-${render.seq}`, texto: 'o hold final podia respirar mais', revisao: {gravidade: 'baixa', em: 12.5}}),
 		]);
 		expect(eventos.at(-1)).toMatchObject({
@@ -128,14 +136,14 @@ describe('os achados viram comentários no item do render e chegam a quem o publ
 			sessao: 'rev-1',
 			artefatos: [render.artefato],
 			revisao: {render: render.seq, veredito: 'refazer'},
-			por: revisor,
+			por: preso, // o autor guarda o render que a sessão julgou
 		});
 		expect(m.estado().renders.prova?.revisao).toEqual({seq: eventos.at(-1)!.seq, item: `revisao-${render.seq}`, veredito: 'refazer'});
 	});
 
 	it('pendentesDa entrega os comentários à sessão que publicou o render, e só a ela', async () => {
 		const m = await naProvaComRender();
-		ok(await m.usar('revisao_registrar', {veredito: 'refazer', achados: [achadoAlto, achadoBaixo]}, revisor));
+		ok(await m.usar('revisao_registrar', {veredito: 'refazer', achados: [achadoAlto, achadoBaixo]}, revisorDe(m)));
 		const e = m.estado();
 		expect(pendentesDa(e, 's1').map((c) => c.texto)).toEqual([expect.stringContaining('texto cortado'), expect.stringContaining('hold final')]);
 		expect(pendentesDa(e, 'rev-1')).toEqual([]);
@@ -144,7 +152,7 @@ describe('os achados viram comentários no item do render e chegam a quem o publ
 
 	it('a gravidade e o lugar ficam em campos do comentário, não num prefixo do texto', async () => {
 		const m = await naProvaComRender();
-		ok(await m.usar('revisao_registrar', {veredito: 'refazer', achados: [achadoAlto, achadoBaixo]}, revisor));
+		ok(await m.usar('revisao_registrar', {veredito: 'refazer', achados: [achadoAlto, achadoBaixo]}, revisorDe(m)));
 		const abertos = m.estado().comentarios;
 		expect(abertos.map((c) => c.revisao)).toEqual([{gravidade: 'alta', quadro: 126, marco: 'gancho'}, {gravidade: 'baixa', em: 12.5}]);
 		expect(abertos.every((c) => !c.texto.startsWith('['))).toBe(true);
@@ -154,7 +162,7 @@ describe('os achados viram comentários no item do render e chegam a quem o publ
 
 	it('video_estado da sessão que construiu os mostra e os marca como lidos', async () => {
 		const m = await naProvaComRender();
-		ok(await m.usar('revisao_registrar', {veredito: 'refazer', achados: [achadoAlto]}, revisor));
+		ok(await m.usar('revisao_registrar', {veredito: 'refazer', achados: [achadoAlto]}, revisorDe(m)));
 		const r = ok(await m.usar('video_estado'));
 		expect(r.texto).toMatch(/Comentários que você ainda não tinha lido.*\[revisão · alta · quadro 126, marco gancho\] texto cortado/s);
 		expect(m.eventos().at(-1)).toMatchObject({tipo: 'comentario_entregue', sessao: 's1'});
@@ -165,7 +173,7 @@ describe('os achados viram comentários no item do render e chegam a quem o publ
 
 	it('o veredito entregar, sem achados, é uma revisão válida', async () => {
 		const m = await naProvaComRender();
-		ok(await m.usar('revisao_registrar', {veredito: 'entregar', achados: []}, revisor));
+		ok(await m.usar('revisao_registrar', {veredito: 'entregar', achados: []}, revisorDe(m)));
 		expect(m.estado().renders.prova?.revisao?.veredito).toBe('entregar');
 		expect(m.estado().comentarios).toEqual([]);
 	});
@@ -179,14 +187,14 @@ describe('os achados viram comentários no item do render e chegam a quem o publ
 	])('recusa %s e não grava nada', async (_nome, entrada, erro) => {
 		const m = await naProvaComRender();
 		const antes = m.eventos().length;
-		expect(recusa(await m.usar('revisao_registrar', entrada, revisor)).motivo).toMatch(erro);
+		expect(recusa(await m.usar('revisao_registrar', entrada, revisorDe(m))).motivo).toMatch(erro);
 		expect(m.eventos().length).toBe(antes);
 	});
 
 	it('cada render recebe uma revisão só', async () => {
 		const m = await naProvaComRender();
-		ok(await m.usar('revisao_registrar', {veredito: 'entregar', achados: []}, revisor));
-		expect(recusa(await m.usar('revisao_registrar', {veredito: 'entregar', achados: []}, revisor)).motivo).toMatch(/já tem a revisão/);
+		ok(await m.usar('revisao_registrar', {veredito: 'entregar', achados: []}, revisorDe(m)));
+		expect(recusa(await m.usar('revisao_registrar', {veredito: 'entregar', achados: []}, revisorDe(m))).motivo).toMatch(/já tem a revisão/);
 	});
 
 	it('sem render, não há o que revisar; render sem item (feito antes do render publicar um) pede outro render', async () => {
@@ -198,11 +206,11 @@ describe('os achados viram comentários no item do render e chegam a quem o publ
 
 	it('um render novo começa sem revisão, e conferir não a apaga', async () => {
 		const m = await naProvaComRender();
-		ok(await m.usar('revisao_registrar', {veredito: 'refazer', achados: [achadoAlto]}, revisor));
+		ok(await m.usar('revisao_registrar', {veredito: 'refazer', achados: [achadoAlto]}, revisorDe(m)));
 		expect(m.estado().renders.prova?.revisao).toBeDefined();
 		ok(await m.usar('render', {alcance: 'prova'}));
 		expect(m.estado().renders.prova?.revisao).toBeUndefined();
-		ok(await m.usar('revisao_registrar', {veredito: 'entregar', achados: []}, revisor));
+		ok(await m.usar('revisao_registrar', {veredito: 'entregar', achados: []}, revisorDe(m)));
 	});
 });
 
@@ -224,7 +232,7 @@ describe('a regra do portão completo: sem revisão do render vigente, portao_pe
 
 	it('com a revisão do render vigente: o pedido passa', async () => {
 		const m = await noCompletoComRender();
-		ok(await m.usar('revisao_registrar', {veredito: 'entregar', achados: [achadoBaixo]}, revisor));
+		ok(await m.usar('revisao_registrar', {veredito: 'entregar', achados: [achadoBaixo]}, revisorDe(m)));
 		const r = ok(await pedir(m));
 		expect(r.aviso).toBeUndefined();
 		expect(m.estado().portoes.completo).toMatchObject({situacao: 'pendente'});
@@ -232,16 +240,16 @@ describe('a regra do portão completo: sem revisão do render vigente, portao_pe
 
 	it('um render novo desfaz a revisão: o pedido volta a ser recusado até a revisão seguinte', async () => {
 		const m = await noCompletoComRender();
-		ok(await m.usar('revisao_registrar', {veredito: 'refazer', achados: [achadoAlto]}, revisor));
+		ok(await m.usar('revisao_registrar', {veredito: 'refazer', achados: [achadoAlto]}, revisorDe(m)));
 		ok(await m.usar('render', {alcance: 'completo'}));
 		recusa(await pedir(m));
-		ok(await m.usar('revisao_registrar', {veredito: 'entregar', achados: []}, revisor));
+		ok(await m.usar('revisao_registrar', {veredito: 'entregar', achados: []}, revisorDe(m)));
 		ok(await pedir(m));
 	});
 
 	it('um veredito refazer não fecha o portão (a aprovação é do humano), mas o pedido leva um aviso', async () => {
 		const m = await noCompletoComRender();
-		ok(await m.usar('revisao_registrar', {veredito: 'refazer', achados: [achadoAlto]}, revisor));
+		ok(await m.usar('revisao_registrar', {veredito: 'refazer', achados: [achadoAlto]}, revisorDe(m)));
 		const r = ok(await pedir(m));
 		expect(r.aviso).toMatch(/pediu para refazer/);
 	});
@@ -262,7 +270,8 @@ describe('revisao_pedir: roda o papel como um processo à parte', () => {
 			chamadas.push({args, env, cwd});
 			raiz = cwd;
 			aoEscrever?.(JSON.stringify({type: 'tool_execution_start', toolName: 'folha', args: {marcos: []}}));
-			const autor: Autor = {tipo: 'agente', sessao: {...(revisor as Extract<Autor, {tipo: 'agente'}>).sessao, papel: env?.HARNESS_PAPEL}};
+			const render = renderDoAmbiente(env ?? {});
+			const autor: Autor = {tipo: 'agente', sessao: {...(revisor as Extract<Autor, {tipo: 'agente'}>).sessao, papel: env?.HARNESS_PAPEL, ...(render && {render})}};
 			const deps = {raiz, executar: executorFalso(), fetch: (async () => new Response('')) as typeof fetch, arquivoDaChave: join(raiz, 'chave.key')};
 			await roteiro((nome, entrada) => usarFerramenta(nome, entrada, {slug: env!.HARNESS_SLUG!, autor, deps}));
 			return {codigo, stdout: JSON.stringify({type: 'message_end', message: {role: 'assistant', content: [{type: 'text', text: 'Pronto.'}], stopReason: 'stop'}}), stderr: codigo ? 'pi quebrou' : ''};
@@ -285,7 +294,8 @@ describe('revisao_pedir: roda o papel como um processo à parte', () => {
 		const r = ok(await m.usar('revisao_pedir', {}, agente, (t) => progresso.push(t)));
 
 		expect(executar.chamadas).toHaveLength(1);
-		expect(executar.chamadas[0]!.env).toEqual({HARNESS_SLUG: 'x', HARNESS_PAPEL: 'revisor'});
+		const render = m.estado().renders.prova!;
+		expect(executar.chamadas[0]!.env).toEqual({HARNESS_SLUG: 'x', HARNESS_PAPEL: 'revisor', HARNESS_RENDER: `${render.seq}:${render.artefato.hash}`});
 		expect(executar.chamadas[0]!.cwd).toBe(m.raiz);
 		expect(progresso).toContain('[revisor] folha {"marcos":[]}');
 		expect(r.texto).toMatch(/Revisão \d+ do render \d+: refazer, 2 achados\.\n- #\d+: \[revisão · alta · quadro 126, marco gancho\] texto cortado.*\n- #\d+: \[revisão · baixa/);
@@ -293,6 +303,35 @@ describe('revisao_pedir: roda o papel como um processo à parte', () => {
 		// quem publicou o render já os leu: o próximo video_estado não os repete
 		expect(pendentesDa(m.estado(), 's1')).toEqual([]);
 		expect(m.estado().comentarios.filter((c) => c.entregue)).toHaveLength(2);
+	});
+
+	it('um render novo que chega enquanto o revisor julga: o veredito é recusado e nada entra no feed', async () => {
+		// O revisor vê o render A; no meio, a sessão principal renderiza B (ela pode, em paralelo); o veredito sobre A não pousa em B.
+		let principal: ((nome: string, entrada: unknown) => Promise<Resultado>) | undefined;
+		const executar = revisorFalso(async (usar) => {
+			ok(await principal!('render', {alcance: 'prova'}));
+			const r = recusa(await usar('revisao_registrar', {veredito: 'entregar', achados: []}));
+			expect(r.motivo).toMatch(/Você revisou o render \d+, e o vigente agora é o \d+/);
+		});
+		const m = await comRevisor(executar);
+		principal = (nome, entrada) => usarFerramenta(nome, entrada, {slug: 'x', autor: agente, deps: {...m.deps, executar: renderFalso()}});
+		const r = recusa(await m.usar('revisao_pedir'));
+		expect(r.motivo).toMatch(/Um render novo \(\d+\) chegou enquanto o revisor julgava/);
+		expect(m.estado().renders.prova?.revisao).toBeUndefined();
+		expect(m.estado().comentarios).toEqual([]);
+	});
+
+	it('o arquivo do render mudou no disco durante a revisão (um render em andamento): o veredito é recusado', async () => {
+		const m = await naProvaComRender();
+		const preso = revisorDe(m);
+		escrever(m.raiz, 'out/x.mp4', 'mp4 de um render que ainda não terminou');
+		expect(recusa(await m.usar('revisao_registrar', {veredito: 'entregar', achados: []}, preso)).motivo).toMatch(/out\/x\.mp4 mudou desde que a revisão começou/);
+		expect(m.estado().renders.prova?.revisao).toBeUndefined();
+	});
+
+	it('uma sessão de revisor que não foi aberta presa a um render não registra veredito', async () => {
+		const m = await naProvaComRender();
+		expect(recusa(await m.usar('revisao_registrar', {veredito: 'entregar', achados: []}, revisor)).motivo).toMatch(/não está presa a um render/);
 	});
 
 	it('o modelo pedido chega ao pi', async () => {

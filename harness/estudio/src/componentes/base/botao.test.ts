@@ -50,4 +50,21 @@ describe("botão: regras de interação", () => {
     expect([s.outlineWidth, s.outlineColor]).toEqual([2, cor.focus]);
     expect(estiloDoBotao("comBorda", "normal").outlineWidth).toBeUndefined();
   });
+
+  it("desabilitado não parece habilitado: em toda família o texto vai para textDisabled e a cor muda em relação ao normal", () => {
+    for (const f of FAMILIAS) {
+      const normal = VISUAIS[f].normal;
+      const apagado = VISUAIS[f].desabilitado;
+      expect(apagado.texto, f).toBe("textDisabled");
+      expect(apagado.texto, f).not.toBe(normal.texto);
+      expect(estiloDoBotao(f, "desabilitado").color, f).toBe(cor.textDisabled);
+      expect(estiloDoBotao(f, "desabilitado").cursor, f).toBe("not-allowed");
+    }
+  });
+
+  it("a peça preenchida e a com borda também trocam o fundo (a família sem borda só apaga o texto, que é o que ela tem)", () => {
+    expect(VISUAIS.principal.desabilitado.fundo).not.toBe(VISUAIS.principal.normal.fundo);
+    expect(VISUAIS.comBorda.desabilitado.fundo).not.toBe(VISUAIS.comBorda.normal.fundo);
+    expect(VISUAIS.perigo.desabilitado.fundo).not.toBe(VISUAIS.perigo.normal.fundo);
+  });
 });

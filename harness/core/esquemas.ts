@@ -19,10 +19,19 @@ export const Timeline = Type.Object({
 });
 export type Timeline = Type.Static<typeof Timeline>;
 
-export const Fala = Type.Object({n: Type.Integer(), ini: Type.Number(), fim: Type.Number(), texto: Type.String()});
+/** `voz` é a letra da voz do dueto (ver `Narracao.vozes`); `tomada` é a letra da tomada escolhida, que o mixer lê. Os dois são opcionais. */
+export const Fala = Type.Object({
+	n: Type.Integer(),
+	ini: Type.Number(),
+	fim: Type.Number(),
+	texto: Type.String(),
+	voz: Type.Optional(Type.String()),
+	tomada: Type.Optional(Type.String()),
+});
 export type Fala = Type.Static<typeof Fala>;
 
-export const Narracao = Type.Object({beatBase: Type.Number(), falas: Type.Array(Fala)});
+/** `vozes` liga cada letra de voz ao id de uma voz do Gemini (`{"R": "pt-br-training-12"}`); sem ele valem as vozes de `CONFIG_DA_NARRACAO`. */
+export const Narracao = Type.Object({beatBase: Type.Number(), falas: Type.Array(Fala), vozes: Type.Optional(Type.Record(Type.String(), Type.String()))});
 export type Narracao = Type.Static<typeof Narracao>;
 
 // Fases, custos, briefing
@@ -39,7 +48,11 @@ export const Fase = Type.Union([
 ]);
 export type Fase = Type.Static<typeof Fase>;
 
-export const Custo = Type.Object({servico: Type.Union([Type.Literal('elevenlabs'), Type.Literal('lottie')]), creditos: Type.Number()});
+/** A voz é cobrada em dólares (tokens de áudio e de texto do Gemini); o Lottie, em créditos. */
+export const Custo = Type.Union([
+	Type.Object({servico: Type.Literal('gemini'), dolares: Type.Number()}),
+	Type.Object({servico: Type.Literal('lottie'), creditos: Type.Number()}),
+]);
 export type Custo = Type.Static<typeof Custo>;
 
 export const Briefing = Type.Object({
@@ -74,6 +87,8 @@ const Sessao = Type.Object({
 	modelo: Modelo,
 	papel: Type.Optional(Papel),
 	origem: Type.Union([Type.Literal('estudio'), Type.Literal('terminal')]),
+	/** Só na sessão de um papel que julga um render (o revisor): o render que ela abriu para ver. O veredito só vale para ele. */
+	render: Type.Optional(Type.Object({seq: Type.Integer({minimum: 1}), hash: Type.String()})),
 });
 export type Sessao = Type.Static<typeof Sessao>;
 
@@ -165,6 +180,8 @@ export const Evento = Type.Union([
 		resumo: Type.String(),
 		artefato: Type.Optional(Artefato),
 		custo: Type.Optional(Custo),
+		/** Só no pedido de custo da narração: a chave de cada geração estimada. A aprovação vale para estas gerações, não só para o total. */
+		chaves: Type.Optional(Type.Array(Type.String())),
 	}),
 	Type.Object({...base, tipo: Type.Literal('portao_aprovado'), pedido: Type.Integer()}),
 	Type.Object({...base, tipo: Type.Literal('mudanca_pedida'), pedido: Type.Integer(), texto: Type.String()}),
@@ -179,7 +196,16 @@ export const Evento = Type.Union([
 		/** Só no item `revisao`: de qual render (o seq do `render_feito`) e o veredito. */
 		revisao: Type.Optional(Type.Object({render: Type.Integer(), veredito: VereditoDaRevisao})),
 	}),
-	Type.Object({...base, tipo: Type.Literal('comentario'), item: Type.String(), alvo: Type.Optional(Alvo), texto: Type.String(), revisao: Type.Optional(DadosDoAchado)}),
+	Type.Object({
+		...base,
+		tipo: Type.Literal('comentario'),
+		item: Type.String(),
+		alvo: Type.Optional(Alvo),
+		texto: Type.String(),
+		revisao: Type.Optional(DadosDoAchado),
+		/** O seq do comentário que este responde (aberto, no mesmo item): a conversa do player. Sem ele, é um comentário novo. */
+		respondeA: Type.Optional(Type.Integer({minimum: 1})),
+	}),
 	Type.Object({...base, tipo: Type.Literal('comentario_entregue'), comentario: Type.Integer(), sessao: Type.String()}),
 	Type.Object({
 		...base,
@@ -200,7 +226,11 @@ export const Evento = Type.Union([
 		camada: CamadaVeto,
 	}),
 	Type.Object({...base, tipo: Type.Literal('decisao'), texto: Type.String(), onde: Type.Optional(Type.String())}),
+	/** Gravado antes de cada chamada paga. Sem `geracao_feita` nem `geracao_liberada` depois, a tomada é incerta: pode ter sido cobrada. */
+	Type.Object({...base, tipo: Type.Literal('geracao_reservada'), chave: Type.String(), arquivo: Type.String(), custo: Custo}),
 	Type.Object({...base, tipo: Type.Literal('geracao_feita'), chave: Type.String(), arquivo: Type.String(), custo: Custo}),
+	/** Fecha uma reserva sem geração: o serviço recusou a chamada, ou a pessoa decidiu gerar de novo uma tomada incerta. */
+	Type.Object({...base, tipo: Type.Literal('geracao_liberada'), chave: Type.String(), motivo: Type.String()}),
 	Type.Object({
 		...base,
 		tipo: Type.Literal('render_feito'),

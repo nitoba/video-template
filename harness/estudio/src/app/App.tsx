@@ -32,7 +32,9 @@ export function criarPonte(env: Record<string, string | undefined> = process.env
 	}
 	// `ESTUDIO_PRIMEIRO_USO=1`: o roteiro nasce sem `estudio.json` (a janela de verificação confere o primeiro uso).
 	const configuracao = env.ESTUDIO_PRIMEIRO_USO === '1' ? {primeiroUso: {concluido: false}} : undefined;
-	return {ponte: criarPonteDeRoteiro(novoRoteiro(), {ritmoDaAbertura: 0.002, configuracao}), arquivos: ARQUIVOS_DE_EXEMPLO};
+	// `ESTUDIO_RECUSAR=aprovar`: o roteiro recusa essa ação com um erro (a janela de verificação confere a faixa de erro).
+	const recusar = env.ESTUDIO_RECUSAR ? {[env.ESTUDIO_RECUSAR]: `Recusada de propósito (ESTUDIO_RECUSAR=${env.ESTUDIO_RECUSAR}).`} : undefined;
+	return {ponte: criarPonteDeRoteiro(novoRoteiro(), {ritmoDaAbertura: 0.002, configuracao, recusar}), arquivos: ARQUIVOS_DE_EXEMPLO};
 }
 
 export interface AppProps {

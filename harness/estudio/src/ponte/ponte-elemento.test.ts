@@ -43,7 +43,7 @@ function mundo(elementoNoPonto: ProvedorDeQuadros['elementoNoPonto'], esperaDoEl
 describe('comentar com o elemento do ponto', () => {
 	it('grava o alvo com o elemento, passando o vídeo, o quadro e o ponto como a tela mandou', async () => {
 		const m = mundo(async () => ponto());
-		expect(await m.ponte.enviar({tipo: 'comentar', item: 'prova-5', texto: 'corta', alvo: ALVO})).toEqual({ok: true, slug: 'x'});
+		expect(await m.ponte.enviar({tipo: 'comentar', slug: 'x', item: 'prova-5', texto: 'corta', alvo: ALVO})).toEqual({ok: true, slug: 'x'});
 		expect(m.chamadas).toEqual([['x', 126, 0.5, 0.25]]);
 		expect(m.comentario()?.alvo).toEqual({...ALVO, elemento: {arquivo: 'src/videos/x/Video.tsx', linha: 142, coluna: 7, componente: 'CardValidacao'}});
 	});
@@ -51,7 +51,7 @@ describe('comentar com o elemento do ponto', () => {
 	it('sem resposta no tempo, grava sem o elemento (e sem esperar o navegador)', async () => {
 		const m = mundo(() => new Promise(() => {}), 30);
 		const t0 = Date.now();
-		await m.ponte.enviar({tipo: 'comentar', item: 'prova-5', texto: 'corta', alvo: ALVO});
+		await m.ponte.enviar({tipo: 'comentar', slug: 'x', item: 'prova-5', texto: 'corta', alvo: ALVO});
 		expect(Date.now() - t0).toBeLessThan(1000);
 		expect(m.comentario()?.alvo).toEqual(ALVO);
 	});
@@ -60,27 +60,27 @@ describe('comentar com o elemento do ponto', () => {
 		const m = mundo(async () => {
 			throw new Error('sem chrome');
 		});
-		expect(await m.ponte.enviar({tipo: 'comentar', item: 'prova-5', texto: 'corta', alvo: ALVO})).toEqual({ok: true, slug: 'x'});
+		expect(await m.ponte.enviar({tipo: 'comentar', slug: 'x', item: 'prova-5', texto: 'corta', alvo: ALVO})).toEqual({ok: true, slug: 'x'});
 		expect(m.comentario()?.alvo).toEqual(ALVO);
 	});
 
 	it('um ponto sem JSX do projeto grava o alvo como veio', async () => {
 		const m = mundo(async () => resolverPonto({tag: 'body', desenho: null, vazio: true, cadeia: []}, 'x'));
-		await m.ponte.enviar({tipo: 'comentar', item: 'prova-5', texto: 'corta', alvo: ALVO});
+		await m.ponte.enviar({tipo: 'comentar', slug: 'x', item: 'prova-5', texto: 'corta', alvo: ALVO});
 		expect(m.comentario()?.alvo).toEqual(ALVO);
 	});
 
 	it('item que não é um quadro do vídeo (tela) e comentário sem alvo não chamam o navegador', async () => {
 		const m = mundo(async () => ponto());
-		await m.ponte.enviar({tipo: 'comentar', item: 'tela-6', texto: 'a', alvo: ALVO});
-		await m.ponte.enviar({tipo: 'comentar', item: 'prova-5', texto: 'b'});
+		await m.ponte.enviar({tipo: 'comentar', slug: 'x', item: 'tela-6', texto: 'a', alvo: ALVO});
+		await m.ponte.enviar({tipo: 'comentar', slug: 'x', item: 'prova-5', texto: 'b'});
 		expect(m.chamadas).toEqual([]);
 	});
 
 	it('um alvo que já traz o elemento não é refeito', async () => {
 		const m = mundo(async () => ponto());
 		const alvo = {...ALVO, elemento: {arquivo: 'a.tsx', linha: 1, coluna: 1, componente: 'A'}};
-		await m.ponte.enviar({tipo: 'comentar', item: 'prova-5', texto: 'c', alvo});
+		await m.ponte.enviar({tipo: 'comentar', slug: 'x', item: 'prova-5', texto: 'c', alvo});
 		expect(m.chamadas).toEqual([]);
 		expect(m.comentario()?.alvo).toEqual(alvo);
 	});
@@ -92,7 +92,7 @@ describe('comentar com o elemento do ponto', () => {
 		abertas.push(ponte);
 		const sem = criarPonteReal({raiz, criarAdaptador: criarAdaptadorFalso(['s1']).criar, humano, pastas: pastasDeTeste()});
 		abertas.push(sem);
-		for (const p of [ponte, sem]) expect(await p.enviar({tipo: 'comentar', item: 'prova-5', texto: 'x', alvo: ALVO})).toEqual({ok: true, slug: 'x'});
+		for (const p of [ponte, sem]) expect(await p.enviar({tipo: 'comentar', slug: 'x', item: 'prova-5', texto: 'x', alvo: ALVO})).toEqual({ok: true, slug: 'x'});
 		expect(ler('x', raiz).filter((e) => e.tipo === 'comentario' && e.alvo?.elemento)).toEqual([]);
 	});
 });

@@ -39,6 +39,10 @@ export interface EstudioProps {
 	salvoInicial?: boolean;
 }
 
+/** A faixa do erro que a ponte devolveu a uma ação: no topo da janela, com a mensagem dela, até a pessoa dispensar. */
+export const faixaDaFalha = (modelo: ModeloDeTela, comandos: Pick<Comandos, 'dispensarFalha'>): FaixaDoApp | undefined =>
+	modelo.falha ? {tom: 'perigo', titulo: modelo.falha.titulo, texto: modelo.falha.texto, onFechar: comandos.dispensarFalha} : undefined;
+
 export function Estudio({modelo, ui, dispatchUi, comandos, faixa, estatico, rascunhoInicial, situacaoDoPrimeiroUso, passoDoPrimeiroUso, inicialDoNovo, inicialDaPaleta, modoDaDiferenca, salvoInicial}: EstudioProps) {
 	const amb = useAmbiente();
 	const slug = ui.slug;
@@ -131,7 +135,7 @@ export function Estudio({modelo, ui, dispatchUi, comandos, faixa, estatico, rasc
 					}}
 				/>
 			) : (
-				<TelaDoVideo modelo={modelo} ui={ui} dispatchUi={dispatchUi} comandos={comandos} faixa={faixa} rascunhoInicial={rascunhoInicial} />
+				<TelaDoVideo modelo={modelo} ui={ui} dispatchUi={dispatchUi} comandos={comandos} faixa={faixa ?? faixaDaFalha(modelo, comandos)} rascunhoInicial={rascunhoInicial} />
 			)}
 			<NovoVideoDialogo
 				aberto={d?.tipo === 'novo'}

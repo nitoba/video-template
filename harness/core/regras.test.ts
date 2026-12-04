@@ -155,7 +155,7 @@ describe('podeRodar', () => {
 		'node scripts/conferir.mjs x',
 		'bun run audio x',
 		'uv run --quiet scripts/audio.py x',
-		'curl -X POST https://api.elevenlabs.io/v1/text-to-speech/abc -d @x.json',
+		'curl -X POST https://generativelanguage.googleapis.com/v1beta/interactions -d @x.json',
 		'cd /repo && bun run render x',
 		'echo pronto; bun run narrar x',
 		'bun run tipos | bun run conferir x',
@@ -173,16 +173,50 @@ describe('podeRodar', () => {
 		expect(motivo('bun run render x')).toMatch(/ferramenta render:/);
 		expect(motivo('bun run narrar x')).toMatch(/narracao_gerar/);
 		expect(motivo('bun run audio x')).toMatch(/ferramenta conferir:/);
-		expect(motivo('curl https://api.elevenlabs.io/v1/voices')).toMatch(/narracao_estimar/);
+		expect(motivo('curl https://generativelanguage.googleapis.com/v1beta/interactions')).toMatch(/narracao_estimar/);
+	});
+
+	it.each([
+		'bun run voz x',
+		'bun voz x --so-custo',
+		'npm run voz -- x',
+		'pnpm voz x',
+		'node scripts/voz.mjs x',
+		'bun scripts/voz.mjs x',
+		'bunx node scripts/voz.mjs x',
+		'npx node ./scripts/voz.mjs x',
+		'scripts/voz.mjs x',
+		'./scripts/voz.mjs --listar-vozes',
+		'cd /repo && GEMINI_API_KEY_FILE=/tmp/k node /repo/scripts/voz.mjs x',
+		// Os desvios que a tokenização deixava passar (segunda revisão, 04/12/2026).
+		"sh -c 'node scripts/voz.mjs x'",
+		'env X=1 node scripts/voz.mjs x',
+		'cd scripts && ./voz.mjs x',
+		'node "scripts/voz.mjs" x',
+		'/usr/bin/node scripts/voz.mjs x',
+		"bash -lc 'bun run voz x'",
+	])('recusa gerar voz pelo bash: %s', (comando) => {
+		const v = podeRodar(naProva, comando);
+		expect(v.ok === false && v.motivo).toMatch(/narracao_estimar.*narracao_gerar|narracao_gerar.*narracao_estimar/);
+	});
+
+	it.each(['bun run harness liberar x abc123', 'bun harness/cli/index.ts liberar x abc --sim', "sh -c 'bun harness/cli/index.ts liberar x abc'", 'env A=1 bun run harness liberar x abc'])('recusa liberar geração pelo bash: %s', (comando) => {
+		const v = podeRodar(naProva, comando);
+		expect(v.ok === false && v.motivo).toMatch(/decisão do humano/);
 	});
 
 	it.each([
 		'bun run harness aprovar x 6',
 		'echo s | bun harness/cli/index.ts aprovar x 6',
 		'cd /repo && bun run harness aprovar x 6',
+		"sh -c 'bun run harness aprovar x 6'",
 	])('recusa aprovar pelo bash: %s', (comando) => {
 		const v = podeRodar(naProva, comando);
 		expect(v.ok === false && v.motivo).toMatch(/Quem aprova é você/);
+	});
+
+	it.each(['rg -n liberar harness/core', 'git log --oneline', 'bun run tipos', 'cat harness/cli/index.ts | grep aprovar'])('deixa passar o que só cita as palavras: %s', (comando) => {
+		expect(podeRodar(naProva, comando).ok).toBe(true);
 	});
 
 	it.each([
@@ -209,6 +243,8 @@ describe('podeRodar', () => {
 		'git status && bun run tipos',
 		'curl https://example.com/api',
 		'bun run dev',
+		'cat scripts/voz.mjs',
+		'bun run vozes', // outro script
 	])('deixa passar: %s', (comando) => {
 		expect(podeRodar(naProva, comando)).toEqual({ok: true});
 	});
@@ -227,7 +263,7 @@ describe('fase_concluir nas fases que abrem com confirmação ou custo', () => {
 
 	it('narração só conclui depois do custo aprovado', () => {
 		const prova: Passo[] = [...ATE_A_PROVA, {tipo: 'portao_pedido', fase: 'prova', resumo: 'p', artefato: {caminho: 'out/x.mp4', hash: 'b'}, por: agente}, {tipo: 'portao_aprovado', pedido: 10}];
-		const custo: Passo = {tipo: 'portao_pedido', fase: 'narracao', resumo: 'custo', custo: {servico: 'elevenlabs', creditos: 100}, por: agente};
+		const custo: Passo = {tipo: 'portao_pedido', fase: 'narracao', resumo: 'custo', custo: {servico: 'gemini', dolares: 1}, por: agente};
 		const v = podeUsar(estadoDe([...prova, custo]), 'fase_concluir', {fase: 'narracao'});
 		expect(v.ok === false && v.motivo).toMatch(/aprovado \(o custo\)/);
 		expect(podeUsar(estadoDe([...prova, custo, {tipo: 'portao_aprovado', pedido: 12}]), 'fase_concluir', {fase: 'narracao'})).toEqual({ok: true});
@@ -240,26 +276,26 @@ describe('fase_concluir nas fases que abrem com confirmação ou custo', () => {
 	});
 });
 
-describe('a chave da ElevenLabs', () => {
+describe('a chave da Gemini API', () => {
 	it('mora fora do repositório, em ~/.config/video-harness', () => {
-		expect(arquivoDaChave()).toBe(`${homedir()}/.config/video-harness/elevenlabs.key`);
+		expect(arquivoDaChave()).toBe(`${homedir()}/.config/video-harness/gemini.key`);
 		expect(diretorioDaChave()).toBe(`${homedir()}/.config/video-harness`);
 	});
 
 	it.each([
 		['o caminho absoluto', () => arquivoDaChave()],
-		['com ~', () => '~/.config/video-harness/elevenlabs.key'],
-		['com $HOME', () => '$HOME/.config/video-harness/elevenlabs.key'],
-		['com ${HOME}', () => '${HOME}/.config/video-harness/elevenlabs.key'],
+		['com ~', () => '~/.config/video-harness/gemini.key'],
+		['com $HOME', () => '$HOME/.config/video-harness/gemini.key'],
+		['com ${HOME}', () => '${HOME}/.config/video-harness/gemini.key'],
 		['com @ na frente', () => `@${arquivoDaChave()}`],
-		['com ..', () => `${homedir()}/.config/outra/../video-harness/elevenlabs.key`],
-		['relativo ao cwd', () => '../../../.config/video-harness/elevenlabs.key'],
+		['com ..', () => `${homedir()}/.config/outra/../video-harness/gemini.key`],
+		['relativo ao cwd', () => '../../../.config/video-harness/gemini.key'],
 		['a pasta', () => diretorioDaChave()],
 		['outro arquivo da pasta', () => `${diretorioDaChave()}/outro.txt`],
 	])('podeLer recusa %s', (_nome, caminho) => {
 		for (const e of [naProva, legado]) {
 			const v = podeLer(e, caminho(), `${homedir()}/projeto/sub/dir`);
-			expect(v.ok === false && v.motivo).toMatch(/chave da ElevenLabs.*narracao_gerar/);
+			expect(v.ok === false && v.motivo).toMatch(/chave da Gemini API.*narracao_gerar/);
 		}
 	});
 
@@ -268,15 +304,15 @@ describe('a chave da ElevenLabs', () => {
 	});
 
 	it.each([
-		'cat ~/.config/video-harness/elevenlabs.key',
+		'cat ~/.config/video-harness/gemini.key',
 		'cd ~/.config && cat video-harness/*',
-		'echo $(cat /home/x/.config/video-harness/elevenlabs.key)',
-		'cp elevenlabs.key /tmp/x',
+		'echo $(cat /home/x/.config/video-harness/gemini.key)',
+		'cp gemini.key /tmp/x',
 		'grep -r . ~/.config/Video-Harness',
 	])('podeRodar recusa: %s', (comando) => {
 		for (const e of [naProva, legado]) {
 			const v = podeRodar(e, comando);
-			expect(v.ok === false && v.motivo).toMatch(/chave da ElevenLabs/);
+			expect(v.ok === false && v.motivo).toMatch(/chave da Gemini API/);
 		}
 	});
 });

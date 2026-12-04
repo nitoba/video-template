@@ -1,6 +1,6 @@
 /**
  * As preferências do Estúdio em disco (`~/.config/video-harness/estudio.json`) e o que se pode dizer, sem expor segredo, do que
- * já está guardado em outro lugar: o login do pi (`~/.pi/agent/auth.json`) e a chave da ElevenLabs (`elevenlabs.key`).
+ * já está guardado em outro lugar: o login do pi (`~/.pi/agent/auth.json`) e a chave da Gemini API (`gemini.key`).
  * Daqui só saem nomes, tipos e se o arquivo existe. Nenhum token, nenhuma chave é lido para fora deste módulo.
  */
 import {spawn} from 'node:child_process';
@@ -91,7 +91,7 @@ export const piEncontrado = (pasta: string = pastaDoPi(), env: Record<string, st
 export function chavesGuardadas(pastaDasChaves: string = diretorioDaChave(), pastaDoPiAgente: string = pastaDoPi()): ChaveGuardada[] {
 	const curto = (caminho: string) => (caminho.startsWith(homedir()) ? `~${caminho.slice(homedir().length)}` : caminho);
 	return [
-		{id: 'elevenlabs', rotulo: 'Chave da ElevenLabs', onde: curto(join(pastaDasChaves, 'elevenlabs.key')), existe: existsSync(join(pastaDasChaves, 'elevenlabs.key'))},
+		{id: 'gemini', rotulo: 'Chave da Gemini API', onde: curto(join(pastaDasChaves, 'gemini.key')), existe: existsSync(join(pastaDasChaves, 'gemini.key'))},
 		{id: 'produto', rotulo: 'Login do produto', onde: curto(join(pastaDasChaves, 'produto.json')), existe: existsSync(join(pastaDasChaves, 'produto.json'))},
 		{id: 'pi', rotulo: 'Login do pi', onde: curto(join(pastaDoPiAgente, 'auth.json')), existe: existsSync(join(pastaDoPiAgente, 'auth.json'))},
 	];

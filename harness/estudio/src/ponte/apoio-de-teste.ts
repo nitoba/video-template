@@ -6,6 +6,8 @@ import {createServer} from 'node:http';
 import type {AddressInfo} from 'node:net';
 import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
+import {artefatoDe} from '../../../core/artefatos';
+import {agente, raizDeTeste, type Passo} from '../../../core/fixtures';
 import {join} from 'node:path';
 
 export type RespostaDoRoteiro = {texto?: string; ferramenta?: {nome: string; args: unknown}; atrasoMs?: number; status?: number};
@@ -115,4 +117,22 @@ export function pastasDeTeste(): {configuracao: string; pi: string} {
 	const base = mkdtempSync(join(tmpdir(), 'estudio-config-teste-'));
 	pastasCriadas.push(base);
 	return {configuracao: join(base, 'config'), pi: join(base, 'pi')};
+}
+
+/**
+ * Os passos com um render da prova revisável no fim (o `render_feito` e o item dele no feed): o revisor só abre preso a um render
+ * assim. `arquivos` é o MP4 que o render registra, para escrever na raiz do teste (o hash precisa bater com o disco).
+ */
+export function comRenderDaProva(passos: Passo[]): {passos: Passo[]; arquivos: Record<string, string>} {
+	const arquivos = {'out/x.mp4': 'mp4 da prova'};
+	const artefato = artefatoDe(raizDeTeste('x', arquivos), 'out/x.mp4');
+	const seq = passos.length + 1;
+	return {
+		arquivos,
+		passos: [
+			...passos,
+			{tipo: 'render_feito', alcance: 'prova', artefato, por: agente},
+			{tipo: 'item_publicado', item: `prova-${seq}`, tipoItem: 'prova', titulo: 'Prova', artefatos: [artefato], sessao: 's1', por: agente},
+		],
+	};
 }

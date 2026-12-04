@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {aplicar, ErroHistorico, pendentesDa, reduzir} from './estado';
+import {aplicar, ErroHistorico, pendentesDa, reduzir, textoDoComentario} from './estado';
 import {agente, ATE_A_PROVA, ATE_O_TRATAMENTO, briefing, humano, montar, TRATAMENTO, TRATAMENTO_APROVADO, type Passo} from './fixtures';
 
 const estadoDe = (passos: Passo[]) => reduzir(montar(passos), 'x');
@@ -13,8 +13,8 @@ describe('reduzir: abertura do histórico', () => {
 	});
 
 	it('um histórico antigo, com o orçamento no briefing, continua abrindo e o guarda em custos', () => {
-		const e = estadoDe([{tipo: 'video_criado', briefing: briefing({orcamento: {servico: 'elevenlabs', creditos: 10000}})}]);
-		expect(e.custos).toEqual({orcamento: {servico: 'elevenlabs', creditos: 10000}, aprovado: 0, gasto: 0});
+		const e = estadoDe([{tipo: 'video_criado', briefing: briefing({orcamento: {servico: 'gemini', dolares: 10000}})}]);
+		expect(e.custos).toEqual({orcamento: {servico: 'gemini', dolares: 10000}, aprovado: 0, gasto: 0});
 	});
 
 	it('recusa histórico vazio e histórico que não começa por video_criado', () => {
@@ -30,7 +30,7 @@ describe('reduzir: abertura do histórico', () => {
 
 	it('atualiza o briefing e tira um orçamento antigo junto', () => {
 		const e = estadoDe([
-			{tipo: 'video_criado', briefing: briefing({orcamento: {servico: 'elevenlabs', creditos: 10000}})},
+			{tipo: 'video_criado', briefing: briefing({orcamento: {servico: 'gemini', dolares: 10000}})},
 			{tipo: 'briefing_atualizado', campos: {titulo: 'Novo', orcamento: null}},
 		]);
 		expect(e.briefing.titulo).toBe('Novo');
@@ -103,23 +103,23 @@ describe('portões: pedido, mudança, aprovação', () => {
 });
 
 describe('custos e gerações', () => {
-	const custo = {servico: 'elevenlabs', creditos: 400} as const;
+	const custo = {servico: 'gemini', dolares: 0.4} as const;
 	const ate = (extra: Passo[]) => estadoDe([...ATE_A_PROVA, {tipo: 'fase_concluida', fase: 'prova'}, ...extra]);
 
 	it('aprovar um portão de custo soma ao aprovado; cada geração soma ao gasto', () => {
 		const e = ate([
 			{tipo: 'portao_pedido', fase: 'narracao', resumo: 'estimativa', custo, por: agente}, // 11
 			{tipo: 'portao_aprovado', pedido: 11},
-			{tipo: 'geracao_feita', chave: 'k1', arquivo: 'public/x/voz/raw/01-a.mp3', custo: {servico: 'elevenlabs', creditos: 150}},
+			{tipo: 'geracao_feita', chave: 'k1', arquivo: 'public/x/voz/raw/01-a.wav', custo: {servico: 'gemini', dolares: 0.15}},
 		]);
-		expect(e.custos).toEqual({orcamento: null, aprovado: 400, gasto: 150});
-		expect(e.geracoes).toEqual({k1: 'public/x/voz/raw/01-a.mp3'});
+		expect(e.custos).toEqual({orcamento: null, aprovado: 0.4, gasto: 0.15});
+		expect(e.geracoes).toEqual({k1: 'public/x/voz/raw/01-a.wav'});
 		expect(e.fase).toBe('narracao'); // o custo aprovado abre a fase; quem a fecha é fase_concluida
 	});
 
 	it('a mesma chave não se grava duas vezes: repetir a geração é impossível', () => {
-		const gerou: Passo = {tipo: 'geracao_feita', chave: 'k1', arquivo: 'a.mp3', custo};
-		expect(() => ate([gerou, gerou])).toThrow(/já foi gerada em a\.mp3/);
+		const gerou: Passo = {tipo: 'geracao_feita', chave: 'k1', arquivo: 'a.wav', custo};
+		expect(() => ate([gerou, gerou])).toThrow(/já foi gerada em a\.wav/);
 	});
 });
 
@@ -145,6 +145,25 @@ describe('itens e comentários', () => {
 	it('recusa comentário em item que não existe e resolução de comentário que não está aberto', () => {
 		expect(() => estadoDe([...ATE_O_TRATAMENTO, comenta])).toThrow(/item "trat-1" não foi publicado/);
 		expect(() => estadoDe([...ATE_O_TRATAMENTO, item, {tipo: 'comentario_resolvido', comentario: 3, como: 'x'}])).toThrow(/não está aberto/);
+	});
+
+	it('uma resposta fica ligada ao comentário que ela responde, e o pi a lê como resposta', () => {
+		const alvo = {quadro: 126, x: 10, y: 20, marco: 'ping'};
+		const e = estadoDe([...ATE_O_TRATAMENTO, item, {...comenta, alvo}, {tipo: 'comentario', item: 'trat-1', texto: 'mais curto ainda', respondeA: 6}]);
+		expect(e.comentarios.map((c) => [c.seq, c.respondeA])).toEqual([
+			[6, undefined],
+			[7, 6],
+		]);
+		expect(textoDoComentario(e.comentarios[1]!)).toBe('[resposta ao #6] mais curto ainda');
+		expect(textoDoComentario(e.comentarios[0]!)).toBe('a cena 2 está longa');
+	});
+
+	it('recusa uma resposta a comentário que não está aberto ou que é de outro item', () => {
+		expect(() => estadoDe([...ATE_O_TRATAMENTO, item, {tipo: 'comentario', item: 'trat-1', texto: 'x', respondeA: 3}])).toThrow(/comentário 3 não está aberto/);
+		const resolvido: Passo = {tipo: 'comentario_resolvido', comentario: 6, como: 'cortei', por: agente};
+		expect(() => estadoDe([...ATE_O_TRATAMENTO, item, comenta, resolvido, {tipo: 'comentario', item: 'trat-1', texto: 'x', respondeA: 6}])).toThrow(/não está aberto/);
+		const outro: Passo = {tipo: 'item_publicado', item: 'trat-2', tipoItem: 'tratamento', titulo: 'Outro', artefatos: [TRATAMENTO], sessao: 's1', por: agente};
+		expect(() => estadoDe([...ATE_O_TRATAMENTO, item, outro, comenta, {tipo: 'comentario', item: 'trat-2', texto: 'x', respondeA: 7}])).toThrow(/é do item "trat-1"/);
 	});
 
 	it('guarda o alvo do comentário', () => {

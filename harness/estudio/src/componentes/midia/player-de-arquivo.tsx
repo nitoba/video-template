@@ -32,6 +32,8 @@ export interface PlayerDeArquivoProps {
   largura?: number | `${number}%`;
   semCartao?: boolean;
   compacto?: boolean;
+  /** Só leitura: sem onde guardar um comentário, o botão Comentar fica desligado. */
+  semComentar?: boolean;
   aoComentar?: (c: NovoComentario) => void;
   aoResponder?: (id: string, texto: string) => void;
   aoResolver?: (id: string) => void;
@@ -40,7 +42,7 @@ export interface PlayerDeArquivoProps {
   testId?: string;
 }
 
-export function PlayerDeArquivo({ caminho, marcas = [], comentarios = [], achados = [], audio, volume, larguraDoQuadro, medirBusca, aoCriarControlador, largura, semCartao, compacto, aoComentar, aoResponder, aoResolver, aoReabrir, aoExpandir, testId }: PlayerDeArquivoProps) {
+export function PlayerDeArquivo({ caminho, marcas = [], comentarios = [], achados = [], audio, volume, larguraDoQuadro, medirBusca, aoCriarControlador, largura, semCartao, compacto, semComentar, aoComentar, aoResponder, aoResolver, aoReabrir, aoExpandir, testId }: PlayerDeArquivoProps) {
   const { controlador, instantaneo, refDaImagem } = usePlayerDeArquivo(caminho, { audio, volume, larguraDoQuadro, medirBusca });
   useEffect(() => {
     aoCriarControlador?.(controlador);
@@ -100,6 +102,7 @@ export function PlayerDeArquivo({ caminho, marcas = [], comentarios = [], achado
       comentarioAbertoId={abertoId}
       pontoNovo={novo}
       modoComentar={modoComentar}
+      semComentar={semComentar}
       erro={instantaneo.erro}
       mudo={instantaneo.mudo}
       thread={thread}

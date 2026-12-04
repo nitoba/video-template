@@ -25,7 +25,7 @@ O pedido pode ser uma frase ("quero um vídeo sobre X, do card Y"). Daí em dian
 | 3. Tratamento | `tratamento.md` com três estruturas, a escolhida e o storyboard por plano (Pencil quando ajudar). | **PARADA 1:** aprovação do tratamento |
 | 4. Telas | Skill `capturar-telas`. Pede antes para a pessoa subir os servidores do produto. | **PARADA** até os servidores estarem no ar |
 | 5. Prova | 15 a 20 s do momento central, renderizada e conferida. | **PARADA 2:** aprovação da prova |
-| 6. Narração | Roteiro falado; estima o custo da ElevenLabs. | **PARADA 3:** ok do custo antes de gerar |
+| 6. Narração | Roteiro falado; estima o custo da voz (`bun run voz <slug> --so-custo`). | **PARADA 3:** ok do custo antes de gerar |
 | 7. Vídeo completo | Constrói, folha por marcos, render, `conferir`, `audio`, revisão de contexto limpo. | **PARADA 4:** entrega com o relatório |
 
 **Diário.** `src/videos/<slug>/ANDAMENTO.md` diz em que fase o vídeo está, o que foi aprovado, decidido e o que
@@ -33,7 +33,7 @@ falta. Atualize ao fim de cada fase e a cada aprovação. **Para retomar** ("con
 `ANDAMENTO.md` e o `tratamento.md` desse vídeo e siga da fase registrada, sem refazer o que já foi aprovado.
 
 Não pule fases: sem tratamento aprovado não há capturas, sem prova aprovada não há vídeo completo. Gastos
-(ElevenLabs, créditos de IA) sempre com estimativa e ok antes; nunca repita uma geração para "tentar de novo".
+(voz no Gemini TTS, créditos de IA) sempre com estimativa e ok antes; nunca repita uma geração para "tentar de novo".
 
 ## 0. Pedido e briefing
 
@@ -53,7 +53,7 @@ Diga quais padrões você aplicou.
 
 ```bash
 bun install
-bun run novo <slug> --marca <agrotrace|pectrace|checkwork> --titulo "Título" [--estilo papel|luz] [--vertical]
+bun run novo <slug> --marca <agrotrace|pectrace|checkwork> --titulo "Título" [--estilo papel|luz] [--vertical] [--sem-narracao]
 ```
 
 Isso copia o molde do estilo (`src/videos/_modelo/` ou `_modelo-luz/`) para `src/videos/<slug>/`, registra a composição e gera a trilha inicial. O

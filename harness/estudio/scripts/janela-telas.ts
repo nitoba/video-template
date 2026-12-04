@@ -126,14 +126,61 @@ try {
 	confere(!!resposta, 'o turno roteirizado responde com texto (streaming até "Li o andamento")');
 	confere(await tem('2 ferramentas') || (await tem('video_estado')) || (await tem('read')), 'as chamadas de ferramenta do turno aparecem (video_estado, read)');
 
+	// --- a meta definida pela interface: o botão Meta abre o menu das condições, escolher uma acende o chip e Cancelar meta o apaga
+	await ate(async () => (!(await temId('composer-parar')) ? true : null), 15000); // o turno roteirizado acaba antes
+	confere(!(await temId('chip-de-meta')), 'sem meta definida não há chip (o vídeo da reserva, depois do turno, sem parada esperando)');
+	await app.getByTestId('composer-meta').click();
+	const menuDaMeta = await ate(async () => (await temId('menu-proximo_portao')) || null, 3000);
+	confere(!!menuDaMeta && (await temId('menu-conferencia_limpa')) && (await tem('Até o próximo portão')) && (await tem('Até a conferência ficar limpa')), 'o botão Meta abre o menu com as condições do core (próximo portão e conferência limpa)');
+	confere(await tem('Não há comentário aberto.'), 'a opção dos comentários, sem comentário aberto, aparece desabilitada com o motivo');
+	if (menuDaMeta) {
+		await app.getByTestId('menu-proximo_portao').click();
+		const chipDefinido = await ate(async () => (await temId('chip-de-meta')) || null, 4000);
+		confere(!!chipDefinido && (await tem('Meta: até o próximo portão')), 'escolher "Até o próximo portão" acende o chip "Meta: até o próximo portão" acima do composer');
+		confere(!(await temId('composer-parar')), 'definir a meta não vira mensagem nem prende a sessão do pi (o composer segue com "enviar")');
+		if (chipDefinido) {
+			await app.getByTestId('meta-cancelar').click();
+			confere(!!(await ate(async () => (!(await temId('chip-de-meta')) ? true : null), 3000)), 'Cancelar meta tira o chip da meta definida pela interface');
+		}
+	}
+
+	// --- um comando que não vale agora explica por quê, em vez de não fazer nada
+	await caixa.click();
+	await caixa.fill('/aprovar');
+	await dorme(300);
+	await caixa.press('enter');
+	const recusa = await ate(async () => (await temId('composer-aviso')) || null, 3000);
+	confere(!!recusa && (await tem('Não há parada esperando você.')), '"/aprovar" sem parada esperando mostra "Não há parada esperando você." embaixo do texto');
+	confere(!(await temId('composer-parar')), 'o comando recusado não vira mensagem para o pi');
+	await caixa.fill('');
+	confere(!!(await ate(async () => (!(await temId('composer-aviso')) ? true : null), 3000)), 'o aviso some quando o texto muda');
+
 	// --- a parada: aprovar encolhe e o pi segue
 	await app.getByTestId('lateral-video-validacao-atendimentos-2').click();
 	await esperaTexto('Aprovar a prova?', 8000);
 	await dorme(1200);
 	await app.getByTestId('lateral-novo-video').press('ctrl-r');
-	confere(!!(await ate(async () => (await tem('/revisar')) || null, 4000)), 'Ctrl R, na fase prova, pede a revisão (a mensagem /revisar entra na conversa pelo eco da ponte)');
-	await esperaTexto('Entendi.', 6000);
-	await dorme(600);
+	confere(!!(await ate(async () => (await temId('sessao-de-papel')) || null, 4000)), 'Ctrl R, na fase prova, pede a revisão: a sessão do revisor aparece acima do composer');
+	confere(!(await tem('/revisar')) && !(await temId('composer-parar')), 'o pedido de revisão não vira mensagem na conversa e a sessão do pi não fica ocupada (o composer continua com "enviar")');
+	confere(!!(await ate(async () => (!(await temId('sessao-de-papel')) ? true : null), 12000)), 'a sessão do revisor termina sozinha e sai de cima do composer');
+
+	// --- "/" no composer: o menu vem do registro de comandos e escolher /revisar abre a sessão do revisor, não manda texto ao pi
+	const campo = app.getByTestId('composer-texto');
+	await campo.click();
+	await campo.fill('/');
+	const menuAbriu = await ate(async () => (await temId('composer-menu-comandos')) || null, 3000);
+	confere(!!menuAbriu, 'digitar "/" abre o menu de comandos');
+	confere((await temId('composer-item-aprovar')) && (await temId('composer-item-revisar')) && (await temId('composer-item-estado')), 'o menu "/" lista /aprovar, /revisar e /estado (a parada da prova espera você)');
+	if (menuAbriu) {
+		await app.getByTestId('composer-item-revisar').click();
+		await dorme(300);
+		await campo.press('enter');
+		const abriuPapel = await ate(async () => (await temId('sessao-de-papel')) || null, 4000);
+		confere(!!abriuPapel, 'escolher /revisar no menu e enviar abre a sessão do revisor');
+		confere(!(await tem('/revisar')), 'o "/revisar" do menu não entra na conversa como mensagem do pi');
+		confere((await temId('composer-enviar')) && !(await temId('composer-parar')), 'com o revisor trabalhando a sessão do pi não está presa: o composer segue com "enviar", sem "parar"');
+		confere(!!(await ate(async () => (!(await temId('sessao-de-papel')) ? true : null), 12000)) && !(await temId('composer-parar')), 'o revisor termina e a sessão do pi continua livre');
+	}
 	await app.getByTestId('parada-pedir-mudanca').click();
 	await dorme(400);
 	confere(await temId('parada-mudanca'), 'Pedir mudança abre o campo "O que mudar"');
@@ -253,6 +300,22 @@ try {
 	confere(await tem('pectrace'), 'o cabeçalho do vídeo novo mostra a marca escolhida (pectrace)');
 	confere(await tem('Novo vídeo: Cartão da marca pectrace'), 'o pedido aparece na conversa como a sua mensagem (eco da ponte)');
 
+	// --- novo vídeo vertical, em luz e sem voz: as escolhas do diálogo chegam à ponte tipadas (o roteiro as grava no briefing, como o `bun run novo`)
+	await app.getByTestId('lateral-novo-video').press('ctrl-n');
+	await ate(async () => (await temId('novo-titulo')) || null, 3000);
+	confere((await temId('novo-estilo')) && (await temId('novo-formato')) && (await temId('novo-narracao')), 'o diálogo de novo vídeo oferece estilo, formato e narração');
+	await app.getByTestId('novo-titulo').fill('Reel vertical sem voz');
+	await app.getByText('Vertical').click();
+	await app.getByText('Luz').click();
+	await app.getByTestId('novo-narracao').click();
+	await dorme(300);
+	confere(await tem('Luz: componentes soltos e a luz da marca.'), 'escolher Luz mostra a descrição do estilo');
+	await app.getByTestId('novo-criar').click();
+	await esperaTexto('Reel vertical sem voz', 8000);
+	await dorme(800);
+	confere(await tem('Novo vídeo: Reel vertical sem voz (marca agrotrace, estilo luz, vertical, sem narração)'), 'o diálogo reabriu no padrão (marca agrotrace, não a pectrace da vez anterior) e o pedido repete estilo luz, vertical e sem narração');
+	confere(await tem('sem voz'), 'o briefing nasceu sem narração: a fase 6 do vídeo novo diz "sem voz"');
+
 	// --- Indicador: o vídeo em que o pi trabalha tem o arco girando na lateral
 	await app.getByTestId('lateral-video-exportacao-em-lote').click();
 	// --- a meta do pi: o chip diz até quando o pi segue sozinho, e Cancelar meta o tira (a meta acaba no histórico)
@@ -334,6 +397,7 @@ try {
 	await esperaTexto('Teste do modelo padrão', 8000);
 	await dorme(800);
 	confere(await tem('Sonnet 5.5'), 'o vídeo novo nasce com a sessão no modelo padrão das Configurações (Sonnet 5.5 no composer)');
+	confere(await tem('Novo vídeo: Teste do modelo padrão (marca agrotrace, estilo papel, horizontal, com narração)'), 'e o diálogo não guardou o vertical, o luz nem o sem voz do vídeo anterior: o padrão voltou');
 
 	// pasta do template: a que não é template mostra o erro no campo; a válida troca a raiz, fecha as sessões e reabre a lista
 	await abrirConfig('pasta');
@@ -388,6 +452,49 @@ try {
 		confere(await temP(RAIZ_DO_TEMPLATE), 'e a pasta do template que ele guardou, em uso');
 	} finally {
 		await primeiro.close();
+	}
+
+	// --- feedback visível: o menu "@" lista os arquivos do vídeo e insere o caminho; a recusa da ponte aparece na faixa do topo
+	// (`ESTUDIO_RECUSAR=aprovar` faz o roteiro recusar a aprovação de propósito)
+	const recusando = await launch({command: 'bun', args: ['src/app/main.tsx'], cwd: RAIZ, env: {GPUIX_BACKGROUND: '1', ESTUDIO_AUDIO: '0', ESTUDIO_MOVIMENTO_REDUZIDO: '1', ESTUDIO_RECUSAR: 'aprovar', ESTUDIO_JANELA: `${LARGURA}x${ALTURA}`}} as never);
+	try {
+		const temR = async (texto: string) => (await recusando.getByText(texto).count()) > 0;
+		const temIdR = async (id: string) => (await recusando.getByTestId(id).count()) > 0;
+		const esperaTextoR = (texto: string) => ate(async () => (await temR(texto)) || null, 6000);
+		await recusando.getByText('Aprovar a prova?').waitFor({timeoutMs: 20000});
+		await dorme(800);
+		// o vídeo sem parada esperando deixa o Enter enviar: o caminho escolhido no menu chega ao chat como texto da mensagem
+		const slugAberto = 'reserva-de-horario';
+		const tratamentoMd = `src/videos/${slugAberto}/tratamento.md`;
+		await recusando.getByTestId(`lateral-video-${slugAberto}`).click();
+		await ate(async () => (await temR('Escreva para o pi')) || null, 6000);
+		const campo = recusando.getByTestId('composer-texto');
+		await campo.click();
+		await campo.fill('Olha o @');
+		const menuDeArquivos = await ate(async () => (await temIdR('composer-menu-arquivos')) || null, 4000);
+		confere(!!menuDeArquivos, 'digitar "@" no composer abre o menu com os arquivos do vídeo (a lista vem da ponte)');
+		confere(await temIdR(`composer-item-${tratamentoMd}`) && (await temR('timeline.json')), 'o menu lista tratamento.md e timeline.json do vídeo aberto, com a pasta de apoio');
+		await recusando.getByTestId(`composer-item-${tratamentoMd}`).click();
+		await dorme(400);
+		confere(!(await temIdR('composer-menu-arquivos')), 'escolher o arquivo fecha o menu');
+		await campo.press('enter');
+		const enviado = await ate(async () => (await temR(`Olha o ${tratamentoMd}`)) || null, 5000);
+		confere(!!enviado, `a mensagem enviada leva o caminho relativo em texto simples, sem o "@" ("Olha o ${tratamentoMd}")`);
+		confere(!(await temR(`@${tratamentoMd}`)), 'e nenhum "@" ficou no texto');
+
+		await recusando.getByTestId('lateral-video-validacao-atendimentos-2').click();
+		await esperaTextoR('Aprovar a prova?');
+		confere(!(await temIdR('faixa-perigo')), 'sem erro nenhum a faixa de perigo não aparece');
+		await recusando.getByTestId('parada-aprovar').click();
+		const faixa = await ate(async () => (await temIdR('faixa-perigo')) || null, 4000);
+		confere(!!faixa, 'a ponte recusar a aprovação põe uma faixa de perigo no topo da janela');
+		confere((await temR('Não deu para aprovar')) && (await temR('Recusada de propósito (ESTUDIO_RECUSAR=aprovar).')), 'a faixa diz o que não deu e traz a frase da ponte, como veio');
+		confere(await temR('Aprovar a prova?') && (await temIdR('parada-aprovar')), 'o cartão da parada continua lá, esperando você (não fica preso girando)');
+		await recusando.getByTestId('faixa-fechar').click();
+		await dorme(300);
+		confere(!(await temIdR('faixa-perigo')), 'o X dispensa a faixa');
+	} finally {
+		await recusando.close();
 	}
 
 	// --- movimento reduzido: o Broto e o Indicador param e a janela quase não pinta

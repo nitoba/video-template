@@ -54,7 +54,7 @@ export function Faixa({ tom = "info", titulo, children, acao, onFechar }: FaixaP
         {typeof children === "string" ? <Texto tipo="body" cor={t.texto}>{children}</Texto> : children}
       </div>
       {acao && <Botao familia="comBorda" tamanho="sm" onClick={acao.onClick}>{acao.rotulo}</Botao>}
-      {onFechar && <Botao familia="semBorda" tamanho="sm" somenteIcone icone="x" rotuloAcessivel="Dispensar" onClick={onFechar} />}
+      {onFechar && <Botao familia="semBorda" tamanho="sm" somenteIcone icone="x" rotuloAcessivel="Dispensar" onClick={onFechar} testId="faixa-fechar" />}
     </Linha>
   );
 }

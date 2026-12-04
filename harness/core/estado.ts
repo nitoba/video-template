@@ -1,4 +1,5 @@
 import type {Achado, Alvo, Artefato, Briefing, CondicaoMeta, Custo, DadosDoAchado, Evento, Fase, TipoItem, VereditoDaRevisao} from './esquemas';
+import {somarCustos, valorDoCusto} from './custos';
 import {fechaPorAprovacao, defDaFase, ORDEM_DAS_FASES} from './fases';
 
 export type PortaoEstado =
@@ -21,17 +22,18 @@ export function itemDoRender(alcance: 'prova' | 'completo', renderSeq: number): 
 	return `${alcance === 'completo' ? 'render' : 'prova'}-${renderSeq}`;
 }
 
-export type ComentarioAberto = {seq: number; item: string; alvo?: Alvo; texto: string; entregue: boolean; revisao?: DadosDoAchado};
+export type ComentarioAberto = {seq: number; item: string; alvo?: Alvo; texto: string; entregue: boolean; revisao?: DadosDoAchado; respondeA?: number};
 
 /**
  * O comentário como quem o lê pelo texto (o pi, a linha de comando) o vê. O achado do revisor guarda a gravidade e o lugar
  * em campos (`revisao`); aqui eles voltam como prefixo. Um comentário sem `revisao` (de gente, ou de um histórico antigo) sai como está.
  */
-export function textoDoComentario(c: {texto: string; revisao?: DadosDoAchado}): string {
-	if (!c.revisao) return c.texto;
+export function textoDoComentario(c: {texto: string; revisao?: DadosDoAchado; respondeA?: number}): string {
+	const resposta = c.respondeA !== undefined ? `[resposta ao #${c.respondeA}] ` : '';
+	if (!c.revisao) return `${resposta}${c.texto}`;
 	const r = c.revisao;
 	const onde = [r.quadro !== undefined && `quadro ${r.quadro}`, r.em !== undefined && `em ${String(r.em).replace('.', ',')} s`, r.marco && `marco ${r.marco}`].filter(Boolean).join(', ');
-	return `[revisão · ${r.gravidade.replace('_', ' ')}${onde ? ` · ${onde}` : ''}] ${c.texto}`;
+	return `${resposta}[revisão · ${r.gravidade.replace('_', ' ')}${onde ? ` · ${onde}` : ''}] ${c.texto}`;
 }
 
 export type Estado = {
@@ -45,6 +47,8 @@ export type Estado = {
 	portoes: Partial<Record<Fase, PortaoEstado>>;
 	custos: {orcamento: Custo | null; aprovado: number; gasto: number};
 	geracoes: Record<string, string>;
+	/** Gerações começadas e ainda sem fim registrado (a chamada paga pode ter acontecido). Vazio, a não ser durante uma geração ou depois de uma queda. */
+	reservas: Record<string, {seq: number; em: string; arquivo: string; custo: Custo}>;
 	renders: {prova?: RenderEstado; completo?: RenderEstado};
 	itens: Record<string, {seq: number; tipoItem: TipoItem; titulo: string; artefatos: Artefato[]; sessao: string}>;
 	comentarios: ComentarioAberto[];
@@ -94,6 +98,7 @@ function inicial(slug: string, ev: Extract<Evento, {tipo: 'video_criado'}>): Est
 		portoes: {},
 		custos: {orcamento: ev.briefing.orcamento ?? null, aprovado: 0, gasto: 0},
 		geracoes: {},
+		reservas: {},
 		renders: {},
 		itens: {},
 		comentarios: [],
@@ -137,7 +142,7 @@ function passo(e: Estado, ev: Evento): Estado {
 				...e,
 				concluidas,
 				portoes: {...e.portoes, [fase]: aprovado},
-				custos: {...e.custos, aprovado: e.custos.aprovado + (portao.custo?.creditos ?? 0)},
+				custos: {...e.custos, aprovado: somarCustos(e.custos.aprovado, portao.custo ? valorDoCusto(portao.custo) : 0)},
 			};
 		}
 		case 'mudanca_pedida': {
@@ -157,7 +162,12 @@ function passo(e: Estado, ev: Evento): Estado {
 		}
 		case 'comentario': {
 			if (!e.itens[ev.item]) falha(ev, `o item "${ev.item}" não foi publicado`);
-			const aberto: ComentarioAberto = {seq: ev.seq, item: ev.item, texto: ev.texto, entregue: false, ...(ev.alvo && {alvo: ev.alvo}), ...(ev.revisao && {revisao: ev.revisao})};
+			if (ev.respondeA !== undefined) {
+				const pai = e.comentarios.find((c) => c.seq === ev.respondeA);
+				if (!pai) falha(ev, `o comentário ${ev.respondeA} não está aberto: não há o que responder`);
+				if (pai.item !== ev.item) falha(ev, `o comentário ${ev.respondeA} é do item "${pai.item}", não de "${ev.item}"`);
+			}
+			const aberto: ComentarioAberto = {seq: ev.seq, item: ev.item, texto: ev.texto, entregue: false, ...(ev.alvo && {alvo: ev.alvo}), ...(ev.revisao && {revisao: ev.revisao}), ...(ev.respondeA !== undefined && {respondeA: ev.respondeA})};
 			return {...e, comentarios: [...e.comentarios, aberto]};
 		}
 		case 'comentario_entregue': {
@@ -178,13 +188,25 @@ function passo(e: Estado, ev: Evento): Estado {
 			return e; // fica no histórico para o Estúdio avisar; não muda o estado do vídeo
 		case 'decisao':
 			return {...e, decisoes: [...e.decisoes, {seq: ev.seq, texto: ev.texto, ...(ev.onde && {onde: ev.onde})}]};
+		case 'geracao_reservada': {
+			if (ev.chave in e.geracoes) falha(ev, `a chave ${ev.chave} já foi gerada em ${e.geracoes[ev.chave]}; não se gera de novo`);
+			if (ev.chave in e.reservas) falha(ev, `a chave ${ev.chave} já está reservada (evento ${e.reservas[ev.chave]!.seq}); não se chama de novo`);
+			return {...e, reservas: {...e.reservas, [ev.chave]: {seq: ev.seq, em: ev.em, arquivo: ev.arquivo, custo: ev.custo}}};
+		}
 		case 'geracao_feita': {
 			if (ev.chave in e.geracoes) falha(ev, `a chave ${ev.chave} já foi gerada em ${e.geracoes[ev.chave]}; não se gera de novo`);
+			const {[ev.chave]: _feita, ...reservas} = e.reservas;
 			return {
 				...e,
 				geracoes: {...e.geracoes, [ev.chave]: ev.arquivo},
-				custos: {...e.custos, gasto: e.custos.gasto + ev.custo.creditos},
+				reservas,
+				custos: {...e.custos, gasto: somarCustos(e.custos.gasto, valorDoCusto(ev.custo))},
 			};
+		}
+		case 'geracao_liberada': {
+			if (!(ev.chave in e.reservas)) falha(ev, `a chave ${ev.chave} não está reservada: não há o que liberar`);
+			const {[ev.chave]: _liberada, ...reservas} = e.reservas;
+			return {...e, reservas};
 		}
 		case 'render_feito':
 			return {...e, renders: {...e.renders, [ev.alcance]: {seq: ev.seq, artefato: ev.artefato}}};

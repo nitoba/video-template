@@ -21,7 +21,7 @@ import {
 import type {PoseDoBroto} from '../componentes/base/broto';
 import type {ComentarioDoVideo} from '../componentes/midia/tipos';
 import type {Arquivos} from './arquivos';
-import {formatarData, formatarDuracao, formatarHora, formatarQuando, hashCurto, janelaCurta, nomeDoModelo} from './formatos';
+import {formatarData, formatarDolares, formatarDuracao, formatarHora, formatarQuando, hashCurto, janelaCurta, nomeDoModelo} from './formatos';
 import type {Chamada, ItemPublicado, ModeloDeTela, ParadaRegistro, SessaoNoModelo, VideoNoModelo} from './modelo';
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -74,6 +74,7 @@ const faseDaLista = (fase: Fase, esperando: boolean): FaseId | 'entregue' => (fa
 export function videosDaLateral(m: ModeloDeTela): VideoDaLista[] {
 	return (m.videos ?? []).map((r): VideoDaLista => {
 		if (r.legado) return {legado: true, slug: r.slug, titulo: r.slug};
+		if ('ilegivel' in r) return {legado: false, ilegivel: true, slug: r.slug, titulo: r.titulo, erro: r.erro};
 		const v = m.abertos[r.slug];
 		const fase = v?.estado?.fase ?? r.fase;
 		const esperando = v?.estado ? paradasPendentesDe(v).length > 0 : r.esperando;
@@ -83,8 +84,8 @@ export function videosDaLateral(m: ModeloDeTela): VideoDaLista[] {
 	});
 }
 
-/** Os créditos gastos em todos os vídeos da lista (só informação: não há orçamento nem limite). */
-export const creditosDaVozNoTotal = (m: ModeloDeTela): number => (m.videos ?? []).reduce((soma, r) => soma + (r.legado ? 0 : r.gasto), 0);
+/** O gasto de voz, em dólares, em todos os vídeos da lista (só informação: não há orçamento nem limite). */
+export const gastoDaVozNoTotal = (m: ModeloDeTela): number => (m.videos ?? []).reduce((soma, r) => soma + (r.legado || 'ilegivel' in r ? 0 : r.gasto), 0);
 
 /** A meta da sessão que conversa agora, se há (`meta_definida` sem `meta_encerrada` no histórico). */
 export function metaDaSessao(v: VideoNoModelo | undefined): CondicaoMeta | undefined {
@@ -154,7 +155,7 @@ export function resumosDasFases(v: VideoNoModelo): Partial<Record<FaseId, Resumo
 		}
 		if (f.id === 'tratamento' && e.decisoes.length > 0) linhas.push(`${e.decisoes.length} ${e.decisoes.length === 1 ? 'decisão registrada' : 'decisões registradas'}`);
 		if (f.id === 'prova' && e.renders.prova) linhas.push(`Render ${e.renders.prova.seq}`, ...(e.renders.prova.conferencia ? [`${e.renders.prova.conferencia.pendentes.length} achados sem resposta`] : []));
-		if (f.id === 'narracao' && e.custos.gasto > 0) linhas.push(`${e.custos.gasto} créditos gastos`);
+		if (f.id === 'narracao' && e.custos.gasto > 0) linhas.push(`${formatarDolares(e.custos.gasto)} gastos`);
 		if (linhas.length === 0 && e.concluidas.includes(f.id as Fase)) linhas.push('Concluída');
 		if (linhas.length > 0) resumos[f.id] = {linhas};
 	}
@@ -204,7 +205,7 @@ function achadosDaConferencia(v: VideoNoModelo, render: number): {total: number;
 /** O feed do vídeo, do mais novo para o mais antigo. */
 export function itensDoFeed(v: VideoNoModelo, arquivos: Arquivos, agora: number): ItemDoFeedDados[] {
 	const comentariosPorItem = new Map<string, number>();
-	for (const c of (v.estado?.comentarios ?? []).filter((x) => x.alvo)) comentariosPorItem.set(c.item, (comentariosPorItem.get(c.item) ?? 0) + 1);
+	for (const c of (v.estado?.comentarios ?? []).filter((x) => x.alvo && x.respondeA === undefined)) comentariosPorItem.set(c.item, (comentariosPorItem.get(c.item) ?? 0) + 1);
 	return [...v.itens]
 		.sort((a, b) => b.seq - a.seq)
 		.map((i): ItemDoFeedDados => {
@@ -353,26 +354,77 @@ export function detalheDoItem(v: VideoNoModelo, itemId: string, arquivos: Arquiv
 // ---------------------------------------------------------------------------------------------------------------
 // Player
 
-/** O render que o player abre: o do item aberto, ou o mais recente. */
-export function renderDoPlayer(v: VideoNoModelo, itemAberto?: string): {caminho: string; titulo: string; hash: string; item?: string} | undefined {
-	const itens = [...v.itens].reverse();
-	const daVez = itemAberto ? v.itens.find((i) => i.id === itemAberto && (i.tipoItem === 'prova' || i.tipoItem === 'render')) : undefined;
-	const alvo = daVez ?? itens.find((i) => i.tipoItem === 'prova' || i.tipoItem === 'render');
-	const a = alvo?.artefatos[0];
-	if (!alvo || !a) return undefined;
-	const ref = referenciaDoItem(alvo);
-	return {caminho: a.caminho, titulo: `${alvo.tipoItem === 'prova' ? 'Prova' : 'Render'}${ref ? ` · ${ref}` : ''}`, hash: hashCurto(a.hash), item: alvo.id};
+export type RenderDoPlayer = {caminho: string; titulo: string; hash: string; item?: string};
+
+/**
+ * O render que o player abre: o do item aberto, ou o mais recente do feed. Sem item de render no feed (o pi pediu o portão da
+ * prova direto, sem rodar `render`), o do estado: o render vigente e, depois, o artefato `.mp4` do portão (de `completo` e
+ * então de `prova`). Por último, `out/<slug>.mp4`. Só o render do feed tem `item`: é nele que se comenta.
+ * Com `arquivos`, um candidato cujo arquivo sumiu dá a vez ao seguinte; só o item que a pessoa abriu vale mesmo sem arquivo
+ * (foi ele que ela pediu, e o player diz que falta).
+ */
+export function renderDoPlayer(v: VideoNoModelo, itemAberto?: string, arquivos?: Pick<Arquivos, 'existe'>): RenderDoPlayer | undefined {
+	const doItem = (i: ItemPublicado): RenderDoPlayer | undefined => {
+		const a = i.artefatos[0];
+		if (!a) return undefined;
+		const ref = referenciaDoItem(i);
+		return {caminho: a.caminho, titulo: `${i.tipoItem === 'prova' ? 'Prova' : 'Render'}${ref ? ` · ${ref}` : ''}`, hash: hashCurto(a.hash), item: i.id};
+	};
+	const ehRender = (i: ItemPublicado) => i.tipoItem === 'prova' || i.tipoItem === 'render';
+	const daVez = itemAberto ? v.itens.find((i) => i.id === itemAberto && ehRender(i)) : undefined;
+	const pedido = daVez && doItem(daVez);
+	if (pedido) return pedido;
+	const existe = (r: RenderDoPlayer | undefined): r is RenderDoPlayer => r !== undefined && (!arquivos || arquivos.existe(r.caminho));
+	const doFeed = [...v.itens].reverse().filter(ehRender).map(doItem);
+	return [...doFeed, ...rendersDoEstado(v), ...(arquivos ? [renderNoDisco(v.slug)] : [])].find(existe);
 }
 
-/** Os comentários do estado que estão presos num quadro do item, no formato do player. */
+const ehMp4 = (caminho: string) => /\.mp4$/i.test(caminho);
+
+/** Os renders que o estado conhece, na ordem em que valem: de cada alcance (completo, depois prova), o vigente e o do portão. */
+function rendersDoEstado(v: VideoNoModelo): RenderDoPlayer[] {
+	const e = v.estado;
+	if (!e) return [];
+	return (['completo', 'prova'] as const).flatMap((alcance): RenderDoPlayer[] => {
+		const nome = alcance === 'completo' ? 'Render completo' : 'Prova';
+		const achados: RenderDoPlayer[] = [];
+		const render = e.renders[alcance];
+		if (render && ehMp4(render.artefato.caminho)) achados.push({caminho: render.artefato.caminho, titulo: `${nome} · render ${render.seq}`, hash: hashCurto(render.artefato.hash)});
+		const p = e.portoes[alcance];
+		const artefato = p?.situacao === 'vencido' ? p.aprovado : p && 'artefato' in p ? p.artefato : undefined;
+		if (p && artefato && ehMp4(artefato.caminho)) {
+			const situacao = p.situacao === 'pendente' ? 'esperando aprovação' : p.situacao === 'vencido' ? 'aprovada, mudou depois' : 'aprovada';
+			// Vencida: o arquivo que o player abre é o de agora, não o que foi aprovado.
+			achados.push({caminho: artefato.caminho, titulo: `${nome} ${situacao}`, hash: hashCurto(p.situacao === 'vencido' ? p.atual : artefato.hash)});
+		}
+		return achados;
+	});
+}
+
+/** `out/<slug>.mp4`: só entra quando há como saber se o arquivo existe. */
+function renderNoDisco(slug: string): RenderDoPlayer {
+	const caminho = `out/${slug}.mp4`;
+	return {caminho, titulo: caminho, hash: ''};
+}
+
+/**
+ * Os comentários do estado que estão presos num quadro do item, no formato do player. Uma resposta (`respondeA`) não é um ponto
+ * novo: entra na conversa do comentário que ela responde, com a resposta do pi a ela, na ordem do histórico.
+ */
 export function comentariosDoPlayer(v: VideoNoModelo, item: string | undefined, agora: number): ComentarioDoVideo[] {
 	if (!v.estado || !item) return [];
+	const hora = (ev: Evento | undefined) => formatarHora(ev ? Date.parse(ev.em) : agora);
 	return v.estado.comentarios
-		.filter((c) => c.item === item && c.alvo)
+		.filter((c) => c.item === item && c.alvo && c.respondeA === undefined)
 		.map((c, n): ComentarioDoVideo => {
-			const ev = v.eventos.find((e) => e.seq === c.seq);
-			const hora = ev ? formatarHora(Date.parse(ev.em)) : formatarHora(agora);
-			const respostas = v.eventos.filter((e): e is Extract<Evento, {tipo: 'comentario_resolvido'}> => e.tipo === 'comentario_resolvido' && e.comentario === c.seq);
+			const respostas = v.eventos.filter((e): e is ComentarioDeEvento => e.tipo === 'comentario' && e.respondeA === c.seq);
+			const daConversa = new Set([c.seq, ...respostas.map((r) => r.seq)]);
+			const resolucoes = v.eventos.filter((e): e is Extract<Evento, {tipo: 'comentario_resolvido'}> => e.tipo === 'comentario_resolvido' && daConversa.has(e.comentario));
+			const mensagens = [
+				{seq: c.seq, id: `m${c.seq}`, autor: 'voce' as const, hora: hora(v.eventos.find((e) => e.seq === c.seq)), texto: c.texto},
+				...respostas.map((r) => ({seq: r.seq, id: `m${r.seq}`, autor: r.por.tipo === 'agente' ? ('pi' as const) : ('voce' as const), hora: hora(r), texto: r.texto})),
+				...resolucoes.map((r) => ({seq: r.seq, id: `r${r.seq}`, autor: 'pi' as const, hora: hora(r), texto: r.como, situacao: 'entregue'})),
+			].sort((a, b) => a.seq - b.seq);
 			return {
 				id: `c${c.seq}`,
 				numero: n + 1,
@@ -380,7 +432,7 @@ export function comentariosDoPlayer(v: VideoNoModelo, item: string | undefined, 
 				x: c.alvo!.x,
 				y: c.alvo!.y,
 				alvo: c.alvo!.elemento ? {arquivo: c.alvo!.elemento.arquivo.split('/').at(-1)!, linha: c.alvo!.elemento.linha, componente: c.alvo!.elemento.componente.replace(/[<>]/g, '')} : undefined,
-				mensagens: [{id: `m${c.seq}`, autor: 'voce', hora, texto: c.texto}, ...respostas.map((r) => ({id: `r${r.seq}`, autor: 'pi' as const, hora: formatarHora(Date.parse(r.em)), texto: r.como, situacao: 'entregue'}))],
+				mensagens: mensagens.map(({seq: _seq, ...m}) => m),
 			};
 		});
 }

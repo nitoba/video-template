@@ -11,7 +11,8 @@
     "tokens": "bun scripts/tokens.ts",
     "tipos": "tsc --noEmit",
     "teste": "vitest run",
-    "janela-telas": "bun scripts/janela-telas.ts"
+    "janela-telas": "bun scripts/janela-telas.ts",
+    "janela-real": "bun scripts/janela-real.ts"
   },
   "dependencies": {
     "@agentclientprotocol/sdk": "2.12.0",

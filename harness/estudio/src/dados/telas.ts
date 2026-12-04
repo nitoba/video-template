@@ -69,6 +69,7 @@ export const ARQUIVOS_DE_EXEMPLO: Arquivos = arquivosComExemplos(arquivosDoDisco
 	},
 	quadro: (_slug, quadro) => (quadro < 200 ? QUADROS_DA_PROVA.q126 : quadro < 420 ? QUADROS_DA_PROVA.q324 : QUADROS_DA_PROVA.q525),
 	marcas: () => MARCAS_DA_PROVA,
+	dadosDoVideo: () => ({fps: 30, quadros: 560}),
 	antes: (caminho, hash) => (caminho === TRATAMENTO_MD && hash === HASH.tratamento ? TEXTO_DO_TRATAMENTO : undefined),
 	abreviacoes: (item) =>
 		item === 'tela-dossie-copia'
@@ -195,7 +196,7 @@ function historicoSimples(titulo: string, ate: AteOnde, extra: Partial<Estado['b
 	portao('prova', `out/${base}.mp4`, 'bb22cc33dd44', 140);
 	if (comVoz) {
 		const pedido = r.length + 1;
-		r.push(h(120, {tipo: 'portao_pedido', fase: 'narracao', resumo: 'A voz.', custo: {servico: 'elevenlabs', creditos: 1240}}), h(119, {tipo: 'portao_aprovado', por: DONO, pedido}), h(118, {tipo: 'fase_concluida', fase: 'narracao'}));
+		r.push(h(120, {tipo: 'portao_pedido', fase: 'narracao', resumo: 'A voz.', custo: {servico: 'gemini', dolares: 0.43}}), h(119, {tipo: 'portao_aprovado', por: DONO, pedido}), h(118, {tipo: 'fase_concluida', fase: 'narracao'}));
 	} else r.push(h(118, {tipo: 'fase_concluida', fase: 'narracao'}));
 	const final = comVoz ? `out/${base}-narrado.mp4` : `out/${base}.mp4`;
 	r.push(h(100, {tipo: 'render_feito', alcance: 'completo', artefato: art(final, 'cc33dd44ee55')}));
@@ -269,14 +270,14 @@ const seguirDepoisDe = (fase: string, ctx: ContextoDoRoteiro): PassoDoRoteiro[] 
 			return c.texto(200, 'Telas capturadas. Sigo para a prova.', 60).turnoFim(100).passos;
 		case 'prova':
 			c.texto(400, 'Prova aprovada. Sigo para a narração: estimo o custo sem gastar nada.', 60);
-			c.ferramenta(300, 'p1', 'narracao_estimar', {}, {duracao: 800, resumo: '12 falas, 1.240 créditos'});
+			c.ferramenta(300, 'p1', 'narracao_estimar', {}, {duracao: 800, resumo: '12 falas, US$ 0,43'});
 			c.texto(200, 'Peço a sua aprovação do custo antes de gerar a voz.', 60);
-			c.anexar(100, {tipo: 'portao_pedido', fase: 'narracao', resumo: '12 falas, duas tomadas cada, voz e modelo da skill de narração.', custo: {servico: 'elevenlabs', creditos: 1240}});
+			c.anexar(100, {tipo: 'portao_pedido', fase: 'narracao', resumo: '12 falas, duas tomadas cada, voz e modelo da skill de narração.', custo: {servico: 'gemini', dolares: 0.43}});
 			return c.turnoFim(100).passos;
 		case 'narracao': {
 			c.anexar(0, {tipo: 'fase_concluida', fase: 'narracao'});
 			c.texto(300, 'Custo aprovado. Gero as falas.', 60);
-			c.ferramenta(300, 'g1', 'narracao_gerar', {}, {duracao: 2000, progresso: ['fala 1 ok', 'fala 6 ok', 'fala 12 ok'], resumo: '12 falas, 1.240 créditos'});
+			c.ferramenta(300, 'g1', 'narracao_gerar', {}, {duracao: 2000, progresso: ['fala 1 ok', 'fala 6 ok', 'fala 12 ok'], resumo: '12 falas, US$ 0,43'});
 			c.ferramenta(200, 'g2', 'render', {alcance: 'completo'}, {duracao: 2000, resumo: `out/${slug}-narrado.mp4`});
 			const render = c.anexar(0, {tipo: 'render_feito', alcance: 'completo', artefato: art(`out/${slug}-narrado.mp4`, '0f1e2d3c4b5a')});
 			c.anexar(0, {tipo: 'item_publicado', item: `render-${render}`, tipoItem: 'render', titulo: 'Vídeo completo com a voz', artefatos: [art(`out/${slug}-narrado.mp4`, '0f1e2d3c4b5a')], sessao: ctx.sessao});
@@ -338,7 +339,19 @@ function saudacaoDoNovo(ctx: ContextoDoRoteiro): PassoDoRoteiro[] {
 		.turnoFim(200).passos;
 }
 
+/** Os arquivos que um vídeo do roteiro tem (o menu "@"): os mesmos lugares de um vídeo de verdade, `src/videos/<slug>/` e as capturas em `public/<slug>/`. */
+export const arquivosDoRoteiro = (slug: string): string[] => [
+	`src/videos/${slug}/tratamento.md`,
+	`src/videos/${slug}/timeline.json`,
+	`src/videos/${slug}/narracao.json`,
+	`src/videos/${slug}/story.ts`,
+	`public/${slug}/telas/lista.png`,
+	`public/${slug}/telas/dossie-copia.png`,
+	`public/${slug}/voz/f01.wav`,
+];
+
 export const ROTEIRO_PADRAO: Roteiro = {
+	arquivos: arquivosDoRoteiro,
 	ordem: [SLUG, 'exportacao-em-lote', 'reserva-de-horario', 'alertas-por-email', 'dossie-do-produtor', 'validacao-atendimentos', 'prova-direcao', 'como-fazemos-reserva', 'tres-erros-reserva', 'ola-reserva', 'ola', 'exemplo-validacao', 'exemplo-skia-gsap', 'piloto-remocn'],
 	videos: {
 		[SLUG]: {titulo: 'Validação de atendimentos 2', historico: historicoCompleto(), ...comum, aoAbrir: conversaAnterior} as VideoDoRoteiro,
@@ -378,9 +391,10 @@ export const ROTEIRO_PADRAO: Roteiro = {
 		'exemplo-skia-gsap': {titulo: 'exemplo-skia-gsap', legado: true},
 		'piloto-remocn': {titulo: 'piloto-remocn', legado: true},
 	},
-	novoVideo: (_slug, titulo, pedido, marca) => ({
+	// O vídeo nasce com as escolhas do diálogo, como o `bun run novo` as grava no briefing (o que não vem fica no padrão).
+	novoVideo: (_slug, {titulo, pedido, marca, vertical, narracao}) => ({
 		titulo,
-		historico: [h(0, {tipo: 'video_criado', por: DONO, briefing: briefing(titulo, {pedido, ...(marca && {marca})})})],
+		historico: [h(0, {tipo: 'video_criado', por: DONO, briefing: briefing(titulo, {pedido, ...(marca && {marca}), formato: vertical ? 'vertical' : 'horizontal', narracao: narracao !== false})})],
 		sessao: true,
 		aoNascer: saudacaoDoNovo,
 		aoMensagem: (_t, ctx) => saudacaoDoNovo(ctx),

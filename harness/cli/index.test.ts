@@ -9,6 +9,8 @@ import {usarFerramenta} from '../core/ferramentas';
 import {agente, ATE_A_PROVA, ATE_O_TRATAMENTO, escrever, executorFalso, gravarHistorico, limparRaizes, raizDeTeste, revisor} from '../core/fixtures';
 import {carregar, ler, RAIZ_PADRAO} from '../core/historico';
 import {principal, type Io} from './index';
+import {renderDoAmbiente} from '../core/papel';
+import type {Autor} from '../core/esquemas';
 
 afterEach(limparRaizes);
 
@@ -119,6 +121,33 @@ describe('chamar uma ferramenta', () => {
 	});
 });
 
+describe('liberar', () => {
+	const reservada = () => {
+		const {raiz, deps} = preparar();
+		gravarHistorico(raiz, 'x', [{tipo: 'geracao_reservada', chave: 'k1', arquivo: 'public/x/voz/raw/01-a.wav', custo: {servico: 'gemini', dolares: 0.01}, por: agente}]);
+		return {raiz, deps};
+	};
+
+	it('pergunta (avisando que pode cobrar de novo) e, com o "sim", libera a tomada incerta como humano', async () => {
+		const {raiz, deps} = reservada();
+		const nao = terminal([false]);
+		expect(await principal(['liberar', 'x', 'k1'], nao.io, deps)).toBe(1);
+		expect(nao.saida.perguntas[0]).toMatch(/01-a\.wav.*pode já ter cobrado/s);
+		const sim = terminal([true]);
+		expect(await principal(['liberar', 'x', 'k1'], sim.io, deps)).toBe(0);
+		expect(ler('x', raiz).at(-1)).toMatchObject({tipo: 'geracao_liberada', chave: 'k1', por: {tipo: 'humano'}});
+		const e = carregar('x', raiz);
+		expect(ehLegado(e) ? null : e.reservas).toEqual({});
+	});
+
+	it('uma chave que não está incerta é recusada e diz quais estão', async () => {
+		const {deps} = reservada();
+		const t = terminal();
+		expect(await principal(['liberar', 'x', 'outra', '--sim'], t.io, deps)).toBe(1);
+		expect(t.saida.err[0]).toMatch(/não está incerta.*Incertas: k1/);
+	});
+});
+
 describe('aprovar', () => {
 	function comPedido() {
 		const {raiz, deps} = preparar();
@@ -172,7 +201,9 @@ describe('aprovar', () => {
 describe('revisar', () => {
 	const registrarRevisao: Executor = async (_c, _a, {cwd, env}) => {
 		const deps: Deps = {raiz: cwd, executar: executorFalso(), fetch: (async () => new Response('')) as typeof fetch, arquivoDaChave: join(cwd, 'chave.key')};
-		await usarFerramenta('revisao_registrar', {veredito: 'refazer', achados: [{quadro: 126, texto: 'texto cortado', gravidade: 'alta'}]}, {slug: env!.HARNESS_SLUG!, autor: revisor, deps});
+		const render = renderDoAmbiente(env ?? {});
+		const autor: Autor = {tipo: 'agente', sessao: {...(revisor as Extract<Autor, {tipo: 'agente'}>).sessao, ...(render && {render})}};
+		await usarFerramenta('revisao_registrar', {veredito: 'refazer', achados: [{quadro: 126, texto: 'texto cortado', gravidade: 'alta'}]}, {slug: env!.HARNESS_SLUG!, autor, deps});
 		return {codigo: 0, stdout: '', stderr: ''};
 	};
 

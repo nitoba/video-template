@@ -49,9 +49,17 @@ describe('interpretarEvento', () => {
 	it('o orçamento do briefing é só legado: aceito (com valor ou null) e dispensável', () => {
 		expect(briefing().orcamento).toBeUndefined();
 		expect(() => interpretarEvento(evento, 'l1')).not.toThrow();
-		expect(() => interpretarEvento({...evento, briefing: {...briefing(), orcamento: {servico: 'elevenlabs', creditos: 10000}}}, 'l1')).not.toThrow();
+		expect(() => interpretarEvento({...evento, briefing: {...briefing(), orcamento: {servico: 'gemini', dolares: 10000}}}, 'l1')).not.toThrow();
 		expect(() => interpretarEvento({...evento, briefing: {...briefing(), orcamento: null}}, 'l1')).not.toThrow();
 		expect(() => interpretarEvento({...evento, briefing: {...briefing(), orcamento: 'muito'}}, 'l1')).toThrow(/orcamento/);
+	});
+
+	it('comentario: `respondeA` é opcional (histórico antigo segue valendo) e é o seq de outro comentário', () => {
+		const comentario = {seq: 8, em: EM, por: humano, tipo: 'comentario', item: 'prova-5', texto: 'sobe o card'};
+		expect(interpretarEvento(comentario, 'l8')).toEqual(comentario);
+		expect(interpretarEvento({...comentario, respondeA: 6}, 'l8')).toMatchObject({respondeA: 6});
+		expect(() => interpretarEvento({...comentario, respondeA: 'o primeiro'}, 'l8')).toThrow(/l8: .*respondeA/);
+		expect(() => interpretarEvento({...comentario, respondeA: 0}, 'l8')).toThrow(ErroEsquema);
 	});
 
 	it('meta_encerrada diz por que a meta acabou', () => {

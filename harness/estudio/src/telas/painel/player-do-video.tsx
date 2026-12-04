@@ -25,29 +25,38 @@ export interface PlayerDoVideoProps {
 	quadroEstatico?: number;
 }
 
-const FPS = 30;
+/** Só vale quando o arquivo não diz (sem `timeline.json` legível): a galeria e os vídeos de antes do harness. */
+const DADOS_PADRAO = {fps: 30, quadros: 560};
 const VOLUME = Number(process.env.ESTUDIO_VOLUME ?? 40);
 const COM_SOM = process.env.ESTUDIO_AUDIO !== '0';
 
 export function PlayerDoVideo({slug, video, ui, comandos, quadroEstatico = 126}: PlayerDoVideoProps) {
 	const amb = useAmbiente();
 	const legado = video.carga === 'legado';
-	const render = legado ? {caminho: `out/${slug}.mp4`, titulo: `out/${slug}.mp4 · sem histórico`, hash: '', item: undefined as string | undefined} : renderDoPlayer(video, ui.itemDoPlayer);
+	const render = legado ? {caminho: `out/${slug}.mp4`, titulo: `out/${slug}.mp4 · sem histórico`, hash: '', item: undefined as string | undefined} : renderDoPlayer(video, ui.itemDoPlayer, amb.arquivos);
 	const caminho = render ? amb.arquivos.video(render.caminho) : undefined;
 	const marcas = amb.arquivos.marcas(slug);
+	const dados = amb.arquivos.dadosDoVideo(slug) ?? DADOS_PADRAO;
 	const comentarios = legado ? [] : comentariosDoPlayer(video, render?.item, amb.agora());
 	const alcance = (['prova', 'completo'] as const).find((a) => video.estado?.renders[a]?.artefato.caminho === render?.caminho);
-	const achados: AchadoDoVideo[] = (alcance ? (video.estado?.renders[alcance]?.conferencia?.pendentes ?? []) : []).map((a) => ({id: a.id, quadro: Math.round(a.em * FPS), titulo: a.texto}));
+	const achados: AchadoDoVideo[] = (alcance ? (video.estado?.renders[alcance]?.conferencia?.pendentes ?? []) : []).map((a) => ({id: a.id, quadro: Math.round(a.em * dados.fps), titulo: a.texto}));
 	const controlador = useRef<ControladorDoPlayer | null>(null);
 
 	useEffect(() => {
 		if (ui.quadroPedido) void controlador.current?.buscar(ui.quadroPedido.quadro);
 	}, [ui.quadroPedido?.n]);
 
+	// Só o render que é um item do feed guarda comentários: o do portão ou do disco (sem item) abre só para ver.
+	const item = render?.item;
 	const comentar = (c: NovoComentario) => {
-		if (!render?.item) return;
-		const marca = marcaNoQuadro(marcas, c.quadro, FPS);
-		comandos.comentar(slug, render.item, {quadro: c.quadro, x: c.x, y: c.y, marco: marca?.id ?? ''}, c.texto);
+		if (!item) return;
+		const marca = marcaNoQuadro(marcas, c.quadro, dados.fps);
+		comandos.comentar(slug, item, {quadro: c.quadro, x: c.x, y: c.y, marco: marca?.id ?? ''}, c.texto);
+	};
+	/** A resposta vai para o comentário da conversa (o id do ponto é `c<seq>`), no mesmo item. */
+	const responder = (id: string, texto: string) => {
+		const respondeA = Number(/^c(\d+)$/.exec(id)?.[1]);
+		if (item && Number.isInteger(respondeA)) comandos.comentar(slug, item, undefined, texto, respondeA);
 	};
 
 	let player;
@@ -69,11 +78,12 @@ export function PlayerDoVideo({slug, video, ui, comandos, quadroEstatico = 126}:
 				volume={VOLUME}
 				aoCriarControlador={(c) => (controlador.current = c)}
 				aoComentar={comentar}
-				aoResponder={(id, texto) => render.item && comandos.comentar(slug, render.item, undefined, texto)}
+				semComentar={!item}
+				aoResponder={responder}
 			/>
 		);
 	} else {
-		player = <Player semCartao compacto estado="pausado" dados={{fps: FPS, quadros: 560}} fonte={quadroFixo(quadroEstatico)} src={amb.arquivos.quadro(slug, quadroEstatico)} marcas={marcas} comentarios={comentarios} achados={achados} />;
+		player = <Player semCartao compacto estado="pausado" dados={dados} semComentar={!item} fonte={quadroFixo(quadroEstatico)} src={amb.arquivos.quadro(slug, quadroEstatico)} marcas={marcas} comentarios={comentarios} achados={achados} />;
 	}
 
 	return (

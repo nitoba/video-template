@@ -51,11 +51,11 @@ corrigiu mais lacunas. Onde divergem deste texto, vale o código:
   "depois do custo aprovado", mas `podeUsar` não conferia).
 - Toda recusa de um agente (por `podeUsar` ou por regra de gasto dentro da ferramenta) vira um evento `veto`: camada `ferramenta`,
   `extensao_pi` ou `auditoria`. Um humano recusado não deixa veto.
-- `portao_pedir('narracao')` calcula o custo da estimativa (o agente não informa créditos); o custo vai no pedido e quem
+- `portao_pedir('narracao')` calcula o custo da estimativa (o agente não informa valor); o custo vai no pedido e quem
   aprova é você. Não há orçamento por vídeo (decisão de 26/11/2026): a aprovação de cada geração é o limite. Só um histórico
   antigo, que ainda guarda `briefing.orcamento`, continua recusando o que passa dele. `narracao_gerar` refaz a estimativa e recusa se o total mudou desde o custo aprovado, e se gerar o que falta passa do
-  aprovado menos o gasto. Chave já gerada nunca gera de novo. A chave da ElevenLabs é lida de
-  `~/.config/video-harness/elevenlabs.key` só na hora de gerar; `podeLer` e `podeRodar` recusam esse caminho.
+  aprovado menos o gasto. Chave já gerada nunca gera de novo. A chave da Gemini API é lida de
+  `~/.config/video-harness/gemini.key` só na hora de gerar; `podeLer` e `podeRodar` recusam esse caminho.
 - `render('completo')` é `bun run render` seguido de `bun run narrar` (o arquivo é `out/<slug>-narrado.mp4`) e só existe na fase
   `completo`. `conferir` mede o MP4 do render vigente (`conferir --mp4`), junto com `audio`, e o `conferencia_feita` aponta o
   `seq` desse render.
@@ -206,7 +206,8 @@ type Artefato = {caminho: string; hash: string};
 /** Onde, na imagem, um comentário foi preso; `elemento` diz qual JSX desenhou aquele ponto. */
 type Alvo = {quadro: number; x: number; y: number; marco: string; elemento?: {arquivo: string; linha: number; coluna: number; componente: string}};
 type TipoItem = 'tratamento' | 'storyboard' | 'tela' | 'folha' | 'prova' | 'render' | 'conferencia';
-type Custo = {servico: 'elevenlabs' | 'lottie'; creditos: number};
+/** A voz é cobrada em dólares (tokens de áudio e de texto do Gemini); o Lottie, em créditos. */
+type Custo = {servico: 'gemini'; dolares: number} | {servico: 'lottie'; creditos: number};
 
 type Evento = {seq: number; em: string /* ISO */; por: Autor} & (
 	| {tipo: 'video_criado'; briefing: Briefing}
@@ -216,7 +217,7 @@ type Evento = {seq: number; em: string /* ISO */; por: Autor} & (
 	| {tipo: 'portao_aprovado'; pedido: number /* seq do portao_pedido */}
 	| {tipo: 'mudanca_pedida'; pedido: number; texto: string}
 	| {tipo: 'item_publicado'; item: string; tipoItem: TipoItem; titulo: string; artefatos: Artefato[]; sessao: string}
-	| {tipo: 'comentario'; item: string; alvo?: Alvo; texto: string}         // vai para a sessão que publicou o item
+	| {tipo: 'comentario'; item: string; alvo?: Alvo; texto: string; respondeA?: number} // vai para a sessão que publicou o item; respondeA: o seq de um comentário aberto do mesmo item
 	| {tipo: 'comentario_entregue'; comentario: number; sessao: string}      // a sessão leu (vivo ou na volta)
 	| {tipo: 'comentario_resolvido'; comentario: number; como: string; item?: string /* item novo, o "depois" */}
 	| {tipo: 'meta_definida'; sessao: string; condicao: CondicaoMeta}        // o /meta do raea (seção "Ideias")
@@ -266,7 +267,7 @@ type Estado = {
 	geracoes: Record<string /* chave */, string /* arquivo */>;
 	renders: {prova?: RenderEstado; completo?: RenderEstado};
 	itens: Record<string, {seq: number; tipoItem: TipoItem; titulo: string; artefatos: Artefato[]; sessao: string}>;
-	comentarios: {seq: number; item: string; alvo?: Alvo; texto: string; entregue: boolean}[]; // abertos
+	comentarios: {seq: number; item: string; alvo?: Alvo; texto: string; entregue: boolean; respondeA?: number}[]; // abertos
 	metas: Record<string /* sessão */, CondicaoMeta>;
 	decisoes: {seq: number; texto: string; onde?: string}[];
 };
@@ -303,19 +304,23 @@ function podeEditar(e: Estado, caminho: string): Veredito;
 //  - vídeo legado (sem historico.jsonl): nada; o Estúdio só o mostra
 //  - src/kit, src/brands, src/core: permitido, com aviso para rodar tipos + folha do exemplo
 function podeRodar(e: Estado, comando: string): Veredito;
-//  - recusa render, narrar, conferir, audio e chamadas à ElevenLabs pelo bash: há ferramenta para cada um
+//  - recusa render, narrar, conferir, audio e chamadas à Gemini API pelo bash: há ferramenta para cada um
 ```
 
 `podeRodar` casa prefixos de comando. É uma rede, não uma prova: quem quiser contornar pelo bash consegue. O que
-custa dinheiro não depende dela, porque a chave da ElevenLabs só existe dentro de `acoes.ts` (ver "Em aberto").
+custa dinheiro não depende dela, porque a chave da Gemini API só existe dentro de `acoes.ts` (ver "Em aberto").
 
 ### Custos
 
 ```ts
-type PrecoNarracao = {creditosPorCaractere: number}; // em config, não no código
+// em config (CONFIG_DA_NARRACAO), não no código: modelo, vozes do dueto por letra, estilo padrão e os preços do Gemini TTS
+// (25 tokens de áudio por segundo a US$ 9 por 1M até 31/12/2026 e US$ 18 depois; texto a US$ 0,50 por 1M, 4 caracteres por token)
+type PrecoNarracao = {modeloId: string; vozes: Record<string, string>; vozPadrao: string; estiloPadrao: string; precos: PrecosDoGemini};
 
-function estimarNarracao(n: Narracao, p: PrecoNarracao, tomadas: number): Custo & {falas: {n: number; chave: string; creditos: number}[]};
-function chaveGeracao(g: {servico: 'elevenlabs'; texto: string; vozId: string; modeloId: string; ajustes: object}): string; // sha256
+// Cada fala custa pela duração da janela dela (`fim - ini`, no mínimo 1 s) e pelo texto enviado, vezes as tomadas.
+function estimarNarracao(n: Narracao, p: PrecoNarracao, tomadas: number): {servico: 'gemini'; dolares: number; falas: {n: number; tomada: number; voz: string; chave: string; dolares: number}[]};
+// A chave é o pedido que importa: o texto já com as marcações traduzidas, a voz, o modelo, o estilo e a tomada.
+function chaveGeracao(g: {servico: 'gemini'; texto: string; vozId: string; modeloId: string; estilo: string; tomada: number}): string; // sha256
 ```
 
 `narracao_gerar` só roda com um portão de custo aprovado, e só para as chaves que estavam na estimativa
@@ -388,17 +393,17 @@ As regras moram no core. Com o pi como único agente, três camadas bastam:
 | `auditoria` | no fim de cada turno, o core compara o que mudou no disco com `podeEditar`; violação vira evento `veto`, o Estúdio avisa e **sempre pergunta** antes de desfazer; nenhum portão é reaberto |
 
 Os adaptadores `pi-acp` não pedem permissão ao cliente antes de executar uma ferramenta, então a barreira de
-antes fica no gancho da extensão, e a auditoria pega o que escapar. A chave da ElevenLabs mora num arquivo fora do
-repositório (`~/.config/video-harness/elevenlabs.key`) e só `narracao_gerar` a lê, depois do custo aprovado; as regras
-barram o agente de ler, listar ou citar esse caminho, e o pi nasce com um ambiente sem variáveis da ElevenLabs.
+antes fica no gancho da extensão, e a auditoria pega o que escapar. A chave da Gemini API mora num arquivo fora do
+repositório (`~/.config/video-harness/gemini.key`) e só `narracao_gerar` a lê, depois do custo aprovado; as regras
+barram o agente de ler, listar ou citar esse caminho, e o pi nasce com um ambiente sem variáveis da Gemini API (`GEMINI_*`, `GOOGLE_API_KEY`).
 
 ### Login do produto (27/11/2026)
 
 Até aqui a captura parava quando o produto pedia login e a pessoa entrava pela aba Produto. Agora o harness entra sozinho, sem
-que o agente veja a senha, do mesmo jeito que a chave da ElevenLabs: o segredo mora num arquivo fora do repositório e só o código do
+que o agente veja a senha, do mesmo jeito que a chave da Gemini API: o segredo mora num arquivo fora do repositório e só o código do
 harness o lê.
 
-- **Arquivo:** `~/.config/video-harness/produto.json`, modo 600, na mesma pasta de `elevenlabs.key`:
+- **Arquivo:** `~/.config/video-harness/produto.json`, modo 600, na mesma pasta de `gemini.key`:
   `{"produtos": {"agrotrace": {"url": "http://localhost:4200", "login": "/#/login/agro", "email": "...", "senha": "...", "certificadora": "PROGRAMA DEMONSTRAÇÃO", "mailpit": "http://localhost:8025"}}}`.
   O produto é escolhido pela origem da URL pedida (`url` do `tela_capturar`) ou, sem ela, da página aberta. `certificadora` (a padrão,
   quando a captura não pede outra), `login` e `mailpit` são opcionais; `mailpit` é de onde sai o código da verificação por e-mail.
@@ -467,22 +472,29 @@ Arquivos (MP4, folhas, telas) são lidos direto do disco, restritos a `out/` e `
 type Acao = {id: string} & (
 	| {tipo: 'listar'}
 	| {tipo: 'assinar'; slug: string; desde?: number}             // snapshot, depois eventos após `desde`
-	| {tipo: 'video_novo'; pedido: string; modelo?: Modelo}       // vira o primeiro prompt; sem modelo, o padrão
+	| {tipo: 'video_novo'; pedido: string; titulo: string; modelo?: Modelo; marca?: string; slug?: string; estilo?: 'papel' | 'luz'; vertical?: boolean; narracao?: boolean} // o pedido vira o primeiro prompt; sem modelo, o padrão; as escolhas viram flags do `bun run novo`
 	| {tipo: 'sessao_nova'; slug: string; modelo?: Modelo; papel?: Papel}
 	| {tipo: 'trocar_modelo'; sessao: string; modelo: Modelo}
 	| {tipo: 'mensagem'; sessao: string; texto: string; quando: 'agora' | 'depois'}
-	| {tipo: 'comentar'; item: string; alvo?: Alvo; texto: string} // vai para a sessão que publicou o item
+	| {tipo: 'comentar'; slug: string; item: string; alvo?: Alvo; texto: string; respondeA?: number} // vai para a sessão que publicou o item; o slug vem da tela, a ponte não adivinha o vídeo
 	| {tipo: 'aprovar'; slug: string; pedido: number}
 	| {tipo: 'pedir_mudanca'; slug: string; pedido: number; texto: string}
 	| {tipo: 'meta'; sessao: string; condicao: CondicaoMeta}
 	| {tipo: 'meta_cancelar'; sessao: string}                     // grava meta_encerrada ('cancelada'); sem meta, não faz nada
 	| {tipo: 'parar'; sessao: string}                             // também encerra a meta
-	| {tipo: 'desfazer_veto'; veto: number}                       // restaura os arquivos que a auditoria apontou
+	| {tipo: 'desfazer_veto'; slug: string; veto: number}         // restaura os arquivos que a auditoria apontou
 	| {tipo: 'config_ler'} | {tipo: 'config_gravar'; config: Partial<ConfiguracoesDoEstudio>}  // ~/.config/video-harness/estudio.json, sem chaves
 	| {tipo: 'pasta_validar'; pasta: string}                      // é um template? não grava nada
 );
 // Acrescentados em 26/11/2026, retrocompatíveis: `video_novo.marca` (o `--marca` do `bun run novo`) e `mensagem.eco`
-// (`false` não ecoa a mensagem, como o "Siga de onde parou"); `meta_cancelar` e `pasta_validar`.
+// (`false` não ecoa a mensagem, como o "Siga de onde parou"); `meta_cancelar` e `pasta_validar`. Acrescentados em 04/12/2026:
+// `video_novo.slug` (um slug escolhido que já existe é recusado, não renomeado), `estilo` (`--estilo`), `vertical` (`--vertical`, 1080×1920)
+// e `narracao: false` (`--sem-narracao`: o briefing nasce sem voz e os padrões aplicados dizem "narração: não"). O diálogo de novo vídeo
+// as manda tipadas; o texto do pedido só as repete para o pi.
+// O "antes" de um veto da auditoria (o que `desfazer_veto` precisa) vai para `<configuração>/desfazer/<raiz>/<slug>.json`, fora do
+// repositório, e sobrevive a um reinício do Estúdio. Cada entrada guarda como voltar o arquivo e o hash que o turno o deixou: se o
+// arquivo mudou de novo depois do turno, desfazer recusa (voltar ao "antes" apagaria o que veio depois). Guarda os 50 vetos mais recentes
+// de cada vídeo; um veto de antes disto, ou sem entrada, recusa com o `git diff`/`git checkout` à mão.
 // `ConfiguracoesDoEstudio` (sem orçamento): modelo, raciocinio, modeloDoRevisor, pastaDoTemplate?, movimento, mostrarBroto,
 // larguraDoPainel?, primeiroUso. `config_gravar` com `pastaDoTemplate` valida a pasta (remotion.config.ts, src/videos/, o
 // script `novo` do package.json e harness/pi/index.ts); se não for um template, nada é gravado e a resposta traz o erro.
@@ -535,13 +547,18 @@ type EventoAgente =
 - **Comentar:** o core resolve o marco e, se der, o elemento (`elemento_no_ponto`), anexa `comentario` e entrega à
   sessão que publicou o item. Sessão viva recebe na hora; sessão encerrada, ou de fora do Estúdio, recebe na próxima
   `video_estado` (`pendentesDa`). Quando ela lê, o core anexa `comentario_entregue`. A sessão responde com
-  `comentario_resolver`, de preferência publicando um item novo com o "depois".
+  `comentario_resolver`, de preferência publicando um item novo com o "depois". Responder a um ponto do player anexa um
+  `comentario` com `respondeA` (o seq do comentário aberto, no mesmo item): ele entra na conversa daquele ponto, não vira um
+  ponto novo, e o pi o lê como `[resposta ao #N]`. Só o render que é um item do feed (`prova-N`, `render-N`) guarda
+  comentários; o player de um render que só o portão aponta (sem `render` rodado) abre para ver, sem o botão Comentar.
 - **Meta:** `meta` grava a condição. Ao fim de cada turno, o Estúdio confere a condição; se ainda não vale e não
   há portão pendente, manda "segue". Uma meta nunca atravessa um portão. A meta que o próprio agente define
   (`meta_definir`) vale do mesmo jeito: o histórico é quem diz. Ela acaba com `meta_encerrada` (`cancelada` por você ou por
   `parar`, `cumprida` quando a condição vale, `desistiu` quando o agente dá voltas sem registrar nada ou a sessão cai), e
   `estado.metas` só guarda as que estão valendo. O Estúdio mostra a meta da sessão ativa num chip acima do composer
   ("Meta: até o próximo portão") com "Cancelar meta".
+  Você a define pelo botão "Meta" do composer (menu com as condições do core; a que já vale ou não cabe agora fica
+  desabilitada com o motivo) ou por `/meta` (até o próximo portão). Os dois mandam a ação `meta`, nunca texto ao pi.
 - **Pasta do template:** `config_gravar` com `pastaDoTemplate` valida a pasta; se for outra, a ponte fecha as sessões
   vivas (e os papéis em andamento), os vigias e o Chrome dos quadros, reabre o adaptador do pi na raiz nova e manda
   `config` (com a `raiz` nova) e `lista`. A tela esquece o que sabia da raiz antiga. Avisar antes, quando o pi está
@@ -612,4 +629,4 @@ Nenhuma decisão pendente com você. Pendências técnicas, que o teste resolve:
    adaptador rodando em Bun com a extensão.
 5. Estúdio: cliente ACP do pi, feed de itens, chat, player com comentário preso no ponto, aprovação, auditoria.
 6. `elemento_no_ponto`, conferência ampliada, metas. Painel de custos: não por enquanto (decisão de 26/11/2026); o total de
-   créditos gastos aparece só como informação, no cabeçalho do vídeo e no rodapé da lateral.
+   dólares gastos na voz aparece só como informação, no cabeçalho do vídeo e no rodapé da lateral.

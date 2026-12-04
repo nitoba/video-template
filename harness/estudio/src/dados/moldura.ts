@@ -48,7 +48,15 @@ export interface VideoLegado {
   slug: string;
   titulo: string;
 }
-export type VideoDaLista = VideoAtivo | VideoLegado;
+/** Vídeo cujo `historico.jsonl` não se lê: aparece na lista e, aberto, mostra o erro (arquivo e linha). */
+export interface VideoIlegivel {
+  legado: false;
+  ilegivel: true;
+  slug: string;
+  titulo: string;
+  erro: string;
+}
+export type VideoDaLista = VideoAtivo | VideoLegado | VideoIlegivel;
 
 const ativo = (slug: string, titulo: string, fase: VideoAtivo["fase"], pi: EstadoDoPi): VideoAtivo => ({ legado: false, slug, titulo, fase, pi });
 const legado = (slug: string): VideoLegado => ({ legado: true, slug, titulo: slug });
@@ -113,7 +121,7 @@ export interface CabecalhoDados {
   /** Fase em que o vídeo está. Sem fase (legado), a trilha toda fica apagada. */
   fase?: FaseId;
   pi?: StatusDoPi;
-  /** Créditos de IA e de voz gastos neste vídeo (só informação, sem limite). Sem gasto, sem esta linha. */
+  /** Dólares de voz gastos neste vídeo (só informação, sem limite). Sem gasto, sem esta linha. */
   custo?: { gasto: number };
   /** O vídeo não tem narração: a fase 6 é pulada. */
   semVoz?: boolean;
@@ -158,7 +166,7 @@ export const CABECALHO_VENCIDO: CabecalhoDados = {
   aprovacaoVencida: { artefato: "tratamento", de: "a3f9c2e1", para: "7be0d415" },
 };
 export const CABECALHO_LEGADO: CabecalhoDados = { titulo: "prova-direcao", marca: "agrotrace", legado: true };
-export const CABECALHO_SEM_VOZ: CabecalhoDados = { ...CABECALHO_PRONTO, titulo: "Alertas por e-mail", fase: "completo", semVoz: true, custo: { gasto: 1240 } };
+export const CABECALHO_SEM_VOZ: CabecalhoDados = { ...CABECALHO_PRONTO, titulo: "Alertas por e-mail", fase: "completo", semVoz: true, custo: { gasto: 0.43 } };
 export const CABECALHO_PARADO: CabecalhoDados = { ...CABECALHO_PRONTO, fase: "telas", pi: { estado: "parado" } };
 
 // ---------------------------------------------------------------------------------------------------------------

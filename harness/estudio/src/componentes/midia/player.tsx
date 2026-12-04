@@ -6,9 +6,9 @@
 import { useState, type ReactNode, type Ref } from "react";
 import { Button } from "@gpuix/react/button";
 import type { ImgInstance } from "@gpuix/react";
-import { cor, espaco, raio } from "../../tema/tokens";
+import { cor, espaco, raio, type NomeCor } from "../../tema/tokens";
 import { anelDeFoco } from "../../tema/derivados";
-import { estilo } from "../../tema/estilo";
+import { estilo, type Cor } from "../../tema/estilo";
 import { Botao } from "../base/botao";
 import { Coluna, Linha } from "../base/caixa";
 import { Icone } from "../base/icone";
@@ -39,6 +39,8 @@ export interface PlayerProps {
   /** Ponto de um comentário que ainda não existe (acabou de clicar na imagem). */
   pontoNovo?: { x: number; y: number } | null;
   modoComentar?: boolean;
+  /** Sem onde guardar um comentário (o render ainda não virou um item do feed): o botão fica desligado e o C não faz nada. */
+  semComentar?: boolean;
   erro?: ErroDoPlayer | null;
   mudo?: boolean;
   /** A thread do comentário aberto, abaixo do player. */
@@ -76,8 +78,14 @@ function Leitura({ dados, fonte }: { dados: DadosDoVideo | null; fonte: FonteDeQ
   );
 }
 
+/** O visual do "Comentar" do player: apagado (texto e ícone em `textDisabled`, cursor de proibido) quando o item não aceita comentário. */
+export function visualDoBotaoComentar(ativo: boolean, desabilitado: boolean): { texto: NomeCor; atalho: NomeCor; fundo: Cor; cursor: "pointer" | "not-allowed" } {
+  if (desabilitado) return { texto: "textDisabled", atalho: "textDisabled", fundo: "transparent", cursor: "not-allowed" };
+  return { texto: ativo ? "warnText" : "textMuted", atalho: ativo ? "warnText" : "textPlaceholder", fundo: ativo ? cor.warnBg : "transparent", cursor: "pointer" };
+}
+
 function BotaoComentar({ ativo, desabilitado, aoClicar, compacto }: { ativo: boolean; desabilitado: boolean; aoClicar?: () => void; compacto?: boolean }) {
-  const texto = ativo ? cor.warnText : cor.textMuted;
+  const v = visualDoBotaoComentar(ativo, desabilitado);
   return (
     <Tooltip texto="Comentar no quadro" atalho="C">
       <Button
@@ -93,18 +101,18 @@ function BotaoComentar({ ativo, desabilitado, aoClicar, compacto }: { ativo: boo
             paddingLeft: espaco[2],
             paddingRight: espaco[2],
             borderRadius: raio.md,
-            backgroundColor: ativo ? cor.warnBg : "transparent",
-            color: texto,
-            cursor: desabilitado ? "default" : "pointer",
+            backgroundColor: v.fundo,
+            color: cor[v.texto],
+            cursor: v.cursor,
             ...(!ativo && !desabilitado && { hover: { backgroundColor: cor.tintHover, color: cor.text }, active: { backgroundColor: cor.tintPressed } }),
             focusVisible: { outlineWidth: anelDeFoco.largura, outlineColor: cor.focus, outlineOffset: anelDeFoco.afastamento },
           },
           "BotaoComentar",
         )}
       >
-        <Icone nome="message-square-plus" tamanho={14} cor={ativo ? "warnText" : "textMuted"} />
+        <Icone nome="message-square-plus" tamanho={14} cor={v.texto} />
         {!compacto && <Texto tipo="body" cor="herdar" fixo e={{ fontSize: 13, lineHeight: 16 }}>Comentar</Texto>}
-        <Texto tipo="mono" cor={ativo ? "warnText" : "textPlaceholder"} fixo e={{ fontSize: 11 }}>C</Texto>
+        <Texto tipo="mono" cor={v.atalho} fixo e={{ fontSize: 11 }}>C</Texto>
       </Button>
     </Tooltip>
   );
@@ -133,6 +141,7 @@ export function Player({
   comentarioAbertoId,
   pontoNovo,
   modoComentar = false,
+  semComentar = false,
   erro,
   mudo = false,
   thread,
@@ -163,7 +172,7 @@ export function Player({
     if (k === " " || k === "space") aoAlternar?.();
     else if (k === "left") aoAndar?.(-1);
     else if (k === "right") aoAndar?.(1);
-    else if (k === "c" && !semArquivo) aoAlternarComentar?.();
+    else if (k === "c" && !semArquivo && !semComentar) aoAlternarComentar?.();
     else if (k === "escape" && modoComentar) aoAlternarComentar?.();
     else if (k === "escape" && (aberto || pontoNovo)) aoFechar?.();
     else return;
@@ -301,7 +310,7 @@ export function Player({
             </div>
           </Linha>
           <Linha e={{ alignItems: "center", gap: espaco[1] }}>
-            <BotaoComentar ativo={modoComentar} desabilitado={semArquivo} aoClicar={aoAlternarComentar} compacto={compacto} />
+            <BotaoComentar ativo={modoComentar} desabilitado={semArquivo || semComentar} aoClicar={aoAlternarComentar} compacto={compacto} />
             <Botao familia="semBorda" tamanho="sm" somenteIcone icone={mudo ? "volume-x" : "volume-2"} rotuloAcessivel={mudo ? "Ativar o som" : "Silenciar"} dica={mudo ? "Ativar o som" : "Silenciar"} desabilitado={semArquivo} onClick={aoAlternarSom} testId="player-som" />
             <Botao familia="semBorda" tamanho="sm" somenteIcone icone="maximize-2" rotuloAcessivel="Expandir" dica="Expandir" onClick={aoExpandir} testId="player-expandir" />
           </Linha>

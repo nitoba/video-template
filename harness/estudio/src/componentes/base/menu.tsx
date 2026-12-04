@@ -18,6 +18,8 @@ export interface ItemDeMenu {
   icone?: NomeIcone;
   /** Atalho em mono, à direita ("Ctrl N"). */
   atalho?: string;
+  /** Uma linha de apoio embaixo do rótulo; num item desabilitado, é o motivo ("a conferência já está limpa"). O item fica mais alto. */
+  detalhe?: string;
   /** Ação que apaga ou descarta: texto de perigo. */
   perigo?: boolean;
   desabilitado?: boolean;
@@ -97,7 +99,7 @@ export function Menu({ itens, gatilho, lado = "bottom", alinhar = "start", largu
                       flexDirection: "row",
                       alignItems: "center",
                       gap: espaco[2],
-                      height: 32,
+                      height: item.detalhe ? 48 : 32,
                       paddingLeft: espaco[2],
                       paddingRight: espaco[2],
                       borderRadius: raio.md,
@@ -114,7 +116,10 @@ export function Menu({ itens, gatilho, lado = "bottom", alinhar = "start", largu
                   )}
                 >
                   {item.icone && <Icone nome={item.icone} tamanho={16} cor={item.desabilitado ? "textDisabled" : item.perigo ? "dangerText" : "textMuted"} />}
-                  <Texto tipo="body" cor={item.desabilitado ? "textDisabled" : item.perigo ? "dangerText" : "text"} fixo truncar e={{ flexGrow: 1, minWidth: 0 }}>{item.rotulo}</Texto>
+                  <div style={estilo({ display: "flex", flexDirection: "column", flexGrow: 1, minWidth: 0, gap: 1 }, "Menu.texto")}>
+                    <Texto tipo="body" cor={item.desabilitado ? "textDisabled" : item.perigo ? "dangerText" : "text"} fixo truncar>{item.rotulo}</Texto>
+                    {item.detalhe && <Texto tipo="small" cor={item.desabilitado ? "textMuted" : "textPlaceholder"} fixo truncar>{item.detalhe}</Texto>}
+                  </div>
                   {item.atalho && <Texto tipo="mono" cor="textPlaceholder" fixo e={{ fontSize: 11 }}>{item.atalho}</Texto>}
                 </Button>
               </div>

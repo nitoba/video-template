@@ -1,15 +1,19 @@
 /**
- * A ponte com o pi-acp e o pi de verdade, e um provedor HTTP local no lugar do modelo: nenhum modelo pago, nenhuma ElevenLabs.
+ * A ponte com o pi-acp e o pi de verdade, e um provedor HTTP local no lugar do modelo: nenhum modelo pago, nenhuma Gemini API.
  * Precisa do `pi` no PATH; sem ele, os testes são pulados.
  */
 import {spawnSync} from 'node:child_process';
 import {mkdirSync, readdirSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {afterEach, describe, expect, it} from 'vitest';
-import {ATE_O_TRATAMENTO, gravarHistorico, humano, limparRaizes, raizDeTeste} from '../../../core/fixtures';
+import {ATE_A_PROVA, ATE_O_TRATAMENTO, escrever, gravarHistorico, humano, limparRaizes, raizDeTeste, type Passo} from '../../../core/fixtures';
+import {criarComandos} from '../estado/comandos';
+import {sessaoAtivaDe} from '../estado/derivados';
+import {criarStore} from '../estado/store';
 import {gravarConfiguracoes} from './configuracao';
 import type {ConfiguracoesDoEstudio, Mensagem, Ponte} from './contrato';
-import {iniciarProvedorFalso, MODELO_FALSO, pastasDeTeste, prepararPi, type Roteiro} from './apoio-de-teste';
+import {comRenderDaProva, iniciarProvedorFalso, MODELO_FALSO, pastasDeTeste, prepararPi, type Roteiro} from './apoio-de-teste';
+import {executorDoPi} from './executor-do-pi';
 import {criarPonteReal} from './ponte-real';
 import {adaptadorReal} from './sessao-acp';
 
@@ -38,20 +42,24 @@ function processosDoAgente(agente: string): string[] {
 }
 
 /** `gravado` sai do `estudio.json` do teste e a ponte nasce sem `modeloPadrao`: é o caminho das Configurações. Sem ele, o modelo falso vem pela opção. */
-async function montar(roteiro: Roteiro, slugs = ['x'], gravado?: Partial<ConfiguracoesDoEstudio>) {
+async function montar(roteiro: Roteiro, slugs = ['x'], gravado?: Partial<ConfiguracoesDoEstudio>, historico: Passo[] = ATE_O_TRATAMENTO) {
 	const provedor = await iniciarProvedorFalso(roteiro);
 	const pi = prepararPi(provedor.porta);
-	const raiz = raizDeTeste(slugs[0]!, {'src/videos/x/lido.txt': 'linha um\nlinha dois\n'});
+	const raiz = raizDeTeste(slugs[0]!, {'src/videos/x/lido.txt': 'linha um\nlinha dois\n', ...comRenderDaProva([]).arquivos});
 	for (const slug of slugs) {
 		mkdirSync(join(raiz, 'src', 'videos', slug), {recursive: true});
-		gravarHistorico(raiz, slug, ATE_O_TRATAMENTO);
+		gravarHistorico(raiz, slug, historico);
 	}
+	// Os papéis rodam como `pi -p` pelo executor, que recebe aqui o ambiente do pi de teste (o provedor falso, sem credencial).
+	escrever(raiz, 'harness/papeis/revisor.md', readFileSync(join(import.meta.dirname, '..', '..', '..', 'papeis', 'revisor.md'), 'utf8'));
+	escrever(raiz, 'harness/pi/index.ts', `export {default} from ${JSON.stringify(EXTENSAO)};\n`);
 	for (const args of [['init', '-q'], ['add', '-A'], ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '-m', 'inicio']]) spawnSync('git', args, {cwd: raiz});
 	const pastas = pastasDeTeste();
 	if (gravado) gravarConfiguracoes(join(pastas.configuracao, 'estudio.json'), gravado);
 	const ponte = criarPonteReal({
 		raiz,
 		env: pi.env,
+		executar: (comando, args, o) => executorDoPi(comando, args, {...o, env: {...o.env, ...pi.env}}),
 		...(!gravado && {modeloPadrao: MODELO_FALSO}),
 		pastas,
 		criarAdaptador: adaptadorReal({extensao: EXTENSAO, extras: {PI_BIN: PI}, pastaDasSessoes: join(pi.base, 'sessoes')}),
@@ -183,6 +191,44 @@ describe.skipIf(!PI)('a ponte com o pi-acp de verdade', () => {
 		expect(w.provedor.requisicoes[0]!.corpo).not.toHaveProperty('reasoning_effort');
 		expect(w.agente(sessao).some((e) => e.tipo === 'erro')).toBe(false);
 	}, 60_000);
+
+	it('Pedir revisão abre a sessão do revisor e não manda texto ao pi: a sessão da conversa continua livre e o turno seguinte fecha', async () => {
+		// O revisor roda como `pi -p` com o provedor falso. A extensão carregada lê a raiz do repositório de verdade, onde o vídeo `x`
+		// não existe: o revisor não consegue gravar o item `revisao`, então aqui só vale o que se observa de graça (a sessão do papel
+		// nasce, trabalha e termina; a conversa nunca vê "/revisar"). O item `revisao` tem o teste dele em ponte-real.test.ts.
+		const w = await montar((r) => (ultimaMensagem(r).includes('revisor') ? {texto: 'revisão fixa do provedor'} : {texto: 'resposta fixa do provedor'}), ['x'], {modelo: 'roteiro/fixo', modeloDoRevisor: 'roteiro/fixo'}, comRenderDaProva(ATE_A_PROVA).passos);
+		const store = criarStore();
+		w.ponte.assinar((m) => store.despachar(m));
+		const comandos = criarComandos(w.ponte, store);
+		expect((await w.ponte.enviar({tipo: 'assinar', slug: 'x'})).ok).toBe(true);
+		const nova = await w.ponte.enviar({tipo: 'sessao_nova', slug: 'x'});
+		const principal = nova.ok ? nova.sessao! : '';
+
+		comandos.pedirRevisao('x');
+		await ate(() => w.msgs.some((m) => m.tipo === 'sessao' && m.papel === 'revisor' && !m.viva), 60_000);
+
+		const doRevisor = w.msgs.flatMap((m) => (m.tipo === 'sessao' && m.papel === 'revisor' ? [m] : []));
+		expect(doRevisor.map((m) => [m.viva, m.sessao === principal])).toEqual([[true, false], [false, false]]);
+		const idDoRevisor = doRevisor[0]!.sessao;
+		expect(w.agente(idDoRevisor).map((e) => e.tipo)).toEqual(expect.arrayContaining(['turno_inicio', 'texto', 'turno_fim']));
+		expect(w.agente(idDoRevisor).find((e) => e.tipo === 'turno_inicio')).toMatchObject({papel: 'revisor', modelo: MODELO_FALSO});
+		expect(w.agente(idDoRevisor).filter((e) => e.tipo === 'texto').map((e) => (e.tipo === 'texto' ? e.delta : '')).join('')).toBe('revisão fixa do provedor');
+
+		// A conversa não viu nada: nem "/revisar" como mensagem, nem pedido ao provedor com esse texto, nem turno.
+		expect(w.agente(principal)).toEqual([]);
+		expect(w.provedor.requisicoes.map((r) => JSON.stringify(r.mensagens)).filter((t) => t.includes('/revisar'))).toEqual([]);
+		expect(w.provedor.requisicoes).toHaveLength(1);
+		expect(sessaoAtivaDe(store.ler().abertos.x)).toMatchObject({id: principal, viva: true, turno: null});
+
+		// Livre de verdade: a próxima mensagem abre o turno e ele termina (um turno preso por um comando de extensão nunca terminaria).
+		await w.ponte.enviar({tipo: 'mensagem', sessao: principal, texto: 'oi', quando: 'agora'});
+		await ate(() => w.agente(principal).some((e) => e.tipo === 'turno_fim'), 30_000);
+		expect(w.agente(principal).find((e) => e.tipo === 'turno_inicio')).toMatchObject({modelo: MODELO_FALSO});
+
+		await w.ponte.fechar();
+		await ate(() => processosDoAgente(w.pi.agente).length === 0, 8000);
+		expect(processosDoAgente(w.pi.agente)).toEqual([]);
+	}, 90_000);
 
 	it('trocar a pasta do template fecha o pi da sessão (sem sobrar processo) e a sessão seguinte abre na raiz nova', async () => {
 		const w = await montar((r) => (r.passo === 0 ? {ferramenta: {nome: 'read', args: {path: join('src', 'videos', 'x', 'lido.txt')}}} : {texto: 'li'}));

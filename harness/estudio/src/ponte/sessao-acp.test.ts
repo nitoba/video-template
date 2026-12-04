@@ -4,13 +4,13 @@ import {join} from 'node:path';
 import {afterEach, describe, expect, it} from 'vitest';
 import {ambienteDoPi, semearSessao} from './sessao-acp';
 
-describe('ambienteDoPi: a chave da ElevenLabs só existe no processo do Estúdio', () => {
-	it('tira do ambiente toda variável de ElevenLabs, mesmo as que vêm de fora e as que a ponte acrescenta', () => {
+describe('ambienteDoPi: a chave da Gemini API só existe no processo do Estúdio', () => {
+	it('tira do ambiente toda variável da Gemini API, mesmo as que vêm de fora e as que a ponte acrescenta', () => {
 		const env = ambienteDoPi(
-			{PATH: '/bin', HOME: '/h', ELEVENLABS_API_KEY: 'sk_1', ELEVEN_LABS_KEY: 'sk_2', xi_api_key: 'sk_3', XI_API_KEY: 'sk_4', ElevenLabsVoice: 'v', QUALQUER: undefined},
-			{PI_BIN: 'pi', ELEVENLABS_EXTRA: 'sk_5'},
+			{PATH: '/bin', HOME: '/h', GEMINI_API_KEY: 'sk_1', GEMINI_API_KEY_FILE: '/k', google_api_key: 'sk_3', GOOGLE_API_KEY: 'sk_4', GeminiVoz: 'v', GOOGLE_CLOUD_PROJECT: 'p', QUALQUER: undefined},
+			{PI_BIN: 'pi', GEMINI_EXTRA: 'sk_5'},
 		);
-		expect(env).toEqual({PATH: '/bin', HOME: '/h', PI_BIN: 'pi'});
+		expect(env).toEqual({PATH: '/bin', HOME: '/h', GOOGLE_CLOUD_PROJECT: 'p', PI_BIN: 'pi'});
 	});
 });
 

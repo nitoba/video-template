@@ -59,7 +59,7 @@ Regras desta preparação:
    - docs/briefing.md, docs/estilo.md, docs/tratamento.md, docs/timeline.md   modelos curtos para os passos 1 a 4.
    - public/imagens/, public/lottie/, public/voz/, public/musica/, public/sfx/
    - CREDITS.md   autor, licença e link de todo material de terceiros.
-   - .env.example com GEMINI_API_KEY e ELEVENLABS_API_KEY vazias, e .env e out/ no .gitignore.
+   - .env.example com GEMINI_API_KEY vazia, e .env e out/ no .gitignore.
 
 5. Escreva docs/ferramentas.md com a tabela abaixo (o que usar, quando e o custo):
    - Montar e animar: Remotion. Animação sempre por quadro (useCurrentFrame, interpolate, spring), nunca por
@@ -84,7 +84,7 @@ Regras desta preparação:
      e com área livre para o título. Fotos de banco: Openverse (api.openverse.org, CC0/CC BY).
    - Telas de um site ou app real: captura do sistema de verdade (Chrome DevTools MCP), nunca redesenhe.
    - Narração: Kokoro, local e grátis (precisa do espeak-ng; voz pt-BR pf_dora, código de idioma "p").
-     ElevenLabs só se eu aprovar o custo. Escreva siglas como se falam e meça a voz antes de fixar as cenas.
+     Gemini 3.8 Flash TTS só se eu aprovar o custo. Escreva siglas como se falam e meça a voz antes de fixar as cenas.
    - Trilha: música CC0/CC BY do Openverse (Jamendo) ou da Pixabay Music; sintetizada em código quando o som
      precisar cair exatamente nos cortes. Nada de música gerada em serviço pago sem combinar.
    - Efeitos sonoros: gravações reais do Openverse/Freesound (CC0 ou CC BY). Busque por palavra-chave, sem o
@@ -185,7 +185,7 @@ primeiro vídeo.
 | Precisa de | Ferramenta | Como |
 |---|---|---|
 | Voz local grátis em pt-BR | Kokoro | `pip install "kokoro>=0.9.4" soundfile` e o pacote do sistema `espeak-ng` (licença GPL) |
-| Voz premium | ElevenLabs | `ELEVENLABS_API_KEY` no `.env`; cobra por caractere |
+| Voz premium | Gemini 3.8 Flash TTS | `GEMINI_API_KEY` no `.env`; cobra por segundo de áudio |
 | Imagens geradas direto pela IA | Gemini API | `GEMINI_API_KEY` no `.env`; sem ela, gere à mão no gemini.google.com |
 | Animação vetorial | LottieFiles Creator MCP | `claude mcp add --transport http lottie-creator https://creator.mcp.lottiefiles.com/mcp` |
 | Capturar telas reais | Chrome DevTools MCP | `claude mcp add chrome-devtools -- npx -y chrome-devtools-mcp@latest` |

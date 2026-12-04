@@ -27,6 +27,7 @@ const sem = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCas
 
 function videoComoItem(v: VideoDaLista, grupo: ItemDaPaleta['grupo']): ItemDaPaleta {
 	if (v.legado) return {id: `video:${v.slug}`, grupo, titulo: v.titulo, detalhe: 'só leitura', icone: 'archive', etiqueta: 'legado'};
+	if ('ilegivel' in v) return {id: `video:${v.slug}`, grupo, titulo: v.titulo, detalhe: 'histórico ilegível', icone: 'film', etiqueta: 'ilegível'};
 	const estado = v.pi === 'espera' ? 'espera você' : v.pi === 'trabalhando' ? 'pi trabalhando' : undefined;
 	return {id: `video:${v.slug}`, grupo, titulo: v.titulo, detalhe: [v.fase === 'entregue' ? 'entregue' : rotuloDaFase(v.fase), estado].filter(Boolean).join(' · '), icone: 'film'};
 }

@@ -19,7 +19,7 @@ export default definirSecao({
   ordem: 70,
   descricao: "O render aberto no feed, quadro a quadro.",
   largura: 1248,
-  altura: 2080,
+  altura: 2340,
   Conteudo: () => (
     <Pagina titulo="Player" descricao="Mostra o render aberto no feed, quadro a quadro. Timecode em mono com segundos e quadro. A linha do tempo traz os marcos (traços), os comentários (pontos âmbar) e os achados da conferência (pontos vermelhos). C liga o modo comentar: o clique na imagem prende um comentário naquele ponto e o core diz qual JSX desenhou ali.">
       <Linha e={{ gap: espaco[8], flexWrap: "wrap" }}>
@@ -38,15 +38,18 @@ export default definirSecao({
           </Celula>
         </Coluna>
         <Coluna e={{ gap: espaco[8] }}>
-          <Celula legenda="comentário preso no ponto" largura={544}>
+          <Celula legenda="comentário preso no ponto, com a resposta na mesma conversa" largura={544}>
             <Player
               {...comum}
               estado="pausado"
               fonte={quadroFixo(126)}
               src={QUADROS_DA_PROVA.q126}
               comentarioAbertoId="c1"
-              thread={<ThreadDeComentario alvo={rotuloDoAlvo(c1.alvo, c1.quadro, marcaNoQuadro(MARCAS_DA_PROVA, c1.quadro, 30))} mensagens={c1.mensagens} />}
+              thread={<ThreadDeComentario alvo={rotuloDoAlvo(c1.alvo, c1.quadro, marcaNoQuadro(MARCAS_DA_PROVA, c1.quadro, 30))} mensagens={[...c1.mensagens, { id: "m-resposta", autor: "voce", hora: "15h02", texto: "E a fonte do card também, por favor." }]} />}
             />
+          </Celula>
+          <Celula legenda="só leitura: render do portão, sem item do feed para comentar" largura={544}>
+            <Player {...comum} estado="pausado" fonte={quadroFixo(126)} src={QUADROS_DA_PROVA.q126} semComentar />
           </Celula>
           <Celula legenda="sem render" largura={544}>
             <Player {...comum} dados={null} estado="sem-render" fonte={quadroFixo(0)} />

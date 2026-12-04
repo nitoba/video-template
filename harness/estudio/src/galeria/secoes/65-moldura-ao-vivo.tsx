@@ -17,7 +17,7 @@ function LateralAoVivo() {
   return (
     <Coluna e={{ gap: espaco[2] }}>
       <QuadroDeExemplo largura={recolhida ? 56 : 248} altura={560}>
-        <LateralDeVideos videos={VIDEOS} selecionado={selecionado} onSelecionar={setSelecionado} recolhida={recolhida} onAlternar={() => setRecolhida((r) => !r)} creditosDaVoz={3720} prefixo="viva" />
+        <LateralDeVideos videos={VIDEOS} selecionado={selecionado} onSelecionar={setSelecionado} recolhida={recolhida} onAlternar={() => setRecolhida((r) => !r)} gastoDaVoz={1.12} prefixo="viva" />
       </QuadroDeExemplo>
       <Texto tipo="mono" cor="textMuted" e={{ fontSize: 11 }}>{`vídeo aberto: ${selecionado ?? "nenhum"}`}</Texto>
     </Coluna>

@@ -66,7 +66,7 @@ export default definirSecao({
         <Coluna e={{ gap: espaco[3], maxWidth: 880 }}>
           <Texto>• Português do Brasil, frases curtas, sem jargão de marketing. Público técnico: nomes de ferramenta, arquivo e evento aparecem como são.</Texto>
           <Texto>• Botão diz o que faz, com verbo: "Aprovar tratamento", "Pedir mudança", "Renderizar prova". Nunca "OK" ou "Confirmar" sozinho.</Texto>
-          <Texto>• Datas 26/11, horas 14h30, tempos de vídeo 4,2 s, quadros "quadro 126", créditos inteiros (1.240 créditos).</Texto>
+          <Texto>• Datas 26/11, horas 14h30, tempos de vídeo 4,2 s, quadros "quadro 126", dólares com vírgula (US$ 0,43).</Texto>
           <Texto>• Erro diz o que aconteceu e o que fazer: "O render terminou sem gerar out/x.mp4. Rode de novo ou veja o log."</Texto>
           <Texto>• Sem caixa alta para dar ênfase: o peso e a cor fazem esse papel.</Texto>
         </Coluna>

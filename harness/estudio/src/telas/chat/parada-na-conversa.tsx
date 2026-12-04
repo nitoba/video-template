@@ -6,15 +6,17 @@ import type {PortaoEstado} from '../../../../core/estado';
 import type {Fase} from '../../estado/tipos-do-core';
 import type {Estado} from '../../estado/tipos-do-core';
 import type {ParadaRegistro} from '../../estado/modelo';
-import {formatarHora, hashCurto, milhar} from '../../estado/formatos';
+import type {Resposta} from '../../ponte/contrato';
+import {formatarDolares, formatarHora, hashCurto, milhar} from '../../estado/formatos';
 import {rotuloDaFase} from '../../estado/derivados';
 import {useAmbiente} from '../contexto';
 
 export interface ParadaNaConversaProps {
 	registro: ParadaRegistro;
 	estado: Estado;
-	onAprovar: (pedido: number) => void;
-	onPedirMudanca: (pedido: number, texto: string) => void;
+	/** A resposta da ponte: se ela recusa, o cartão deixa de girar e volta a esperar você (o erro aparece na faixa do topo). */
+	onAprovar: (pedido: number) => Promise<Resposta> | void;
+	onPedirMudanca: (pedido: number, texto: string) => Promise<Resposta> | void;
 	/** "Abrir" no arquivo: o tratamento abre no detalhe, a prova no player. */
 	onAbrirArtefato: (caminho: string) => void;
 	onVerDiferenca: () => void;
@@ -83,12 +85,13 @@ export function ParadaNaConversa({registro, estado, onAprovar, onPedirMudanca, o
 		onPedido: (texto: string) => setLocal((l) => ({...l, texto})),
 		onAprovar: () => {
 			setLocal((l) => ({...l, estado: 'enviando'}));
-			onAprovar(portao.pedido);
+			void Promise.resolve(onAprovar(portao.pedido)).then((r) => r && !r.ok && setLocal((l) => ({...l, estado: 'pendente'})));
 		},
 		onPedirMudanca: () => setLocal((l) => ({...l, estado: 'pedindoMudanca'})),
 		onEnviarMudanca: () => {
 			setLocal((l) => ({...l, estado: 'enviando'}));
-			onPedirMudanca(portao.pedido, local.texto);
+			// Recusado, o texto que você escreveu continua à mão para tentar de novo.
+			void Promise.resolve(onPedirMudanca(portao.pedido, local.texto)).then((r) => r && !r.ok && setLocal((l) => ({...l, estado: 'pedindoMudanca'})));
 		},
 		onCancelar: () => setLocal({estado: 'pendente', texto: ''}),
 		animar: amb.midia === 'vivo',
@@ -96,9 +99,10 @@ export function ParadaNaConversa({registro, estado, onAprovar, onPedirMudanca, o
 	} satisfies Partial<CartaoDeParadaProps>;
 
 	if (portao.custo) {
-		// Os créditos desta geração são o que você aprova: é o portão do core, não um orçamento (não há limite por vídeo).
-		const numeros = [{rotulo: 'créditos', valor: milhar(portao.custo.creditos)}];
-		return <CartaoDeParada {...comum} tipo="custo" numeros={numeros} rotuloAprovar={`Aprovar ${milhar(portao.custo.creditos)} créditos`} />;
+		// O custo desta geração é o que você aprova: é o portão do core, não um orçamento (não há limite por vídeo).
+		const {custo} = portao;
+		const numero = custo.servico === 'gemini' ? {rotulo: 'custo estimado', valor: formatarDolares(custo.dolares)} : {rotulo: 'créditos', valor: milhar(custo.creditos)};
+		return <CartaoDeParada {...comum} tipo="custo" numeros={[numero]} rotuloAprovar={`Aprovar ${numero.valor}${custo.servico === 'gemini' ? '' : ' créditos'}`} />;
 	}
 	if (portao.artefato) {
 		const {caminho, hash} = portao.artefato;

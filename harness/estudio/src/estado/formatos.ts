@@ -1,4 +1,4 @@
-// Formatos de texto do Estúdio (DESIGN.md, "Público e voz"): hora 14h30, data 26/11, créditos como número inteiro,
+// Formatos de texto do Estúdio (DESIGN.md, "Público e voz"): hora 14h30, data 26/11, dólares como US$ 0,43,
 // segundos com vírgula. Funções puras, sem ICU.
 import type {Modelo} from './tipos-do-core';
 
@@ -47,6 +47,9 @@ export function nomeDoModelo(m: Pick<Modelo, 'id'>): string {
 
 /** `3880` vira `3.880`. */
 export const milhar = (n: number): string => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+
+/** `0.43` vira `US$ 0,43`; abaixo de dez centavos, três casas (`US$ 0,043`). */
+export const formatarDolares = (n: number): string => (n === 0 ? 'US$ 0' : `US$ ${n.toFixed(n < 0.1 ? 3 : 2).replace('.', ',')}`);
 
 /** `1000000` vira `1M`; `200000` vira `200k`. */
 export function janelaCurta(n: number): string {

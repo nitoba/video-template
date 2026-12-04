@@ -7,6 +7,8 @@ import type {Executor} from '../core/acoes';
 import {FERRAMENTAS, usarFerramenta, type Deps} from '../core/ferramentas';
 import {agente, ATE_A_PROVA, ATE_O_TRATAMENTO, escrever, executorFalso, gravarHistorico, limparRaizes, raizDeTeste, revisor} from '../core/fixtures';
 import {ler, RAIZ_PADRAO} from '../core/historico';
+import {renderDoAmbiente} from '../core/papel';
+import type {Autor} from '../core/esquemas';
 import {instalar} from './index';
 import type {ContextoPi, DefinicaoDeFerramentaPi, EntradaDeSessao, ExtensionAPI} from './tipos';
 
@@ -109,7 +111,7 @@ describe('o gancho tool_call barra antes de executar', () => {
 		['write fora do repositório', 'write', {path: '/etc/hosts'}, /não é um caminho dentro do repositório/],
 		['bash: render', 'bash', {command: 'bun run render x'}, /ferramenta render/],
 		['bash: narrar encadeado', 'bash', {command: 'cd . && bun run narrar x'}, /narracao_gerar/],
-		['bash: curl na ElevenLabs', 'bash', {command: 'curl https://api.elevenlabs.io/v1/voices'}, /narracao_estimar/],
+		['bash: curl na Gemini API', 'bash', {command: 'curl https://generativelanguage.googleapis.com/v1beta/interactions'}, /narracao_estimar/],
 	] as [string, string, Record<string, unknown>, RegExp][])('%s', async (_nome, tool, input, motivo) => {
 		const m = montar();
 		await abrir(m);
@@ -119,22 +121,22 @@ describe('o gancho tool_call barra antes de executar', () => {
 		expect(r?.reason).toMatch(motivo);
 	});
 
-	it('a chave da ElevenLabs: nem ler, nem listar, nem procurar, nem pelo bash, com ou sem vídeo na sessão', async () => {
+	it('a chave da Gemini API: nem ler, nem listar, nem procurar, nem pelo bash, com ou sem vídeo na sessão', async () => {
 		const m = montar();
-		const chave = join(homedir(), '.config', 'video-harness', 'elevenlabs.key');
+		const chave = join(homedir(), '.config', 'video-harness', 'gemini.key');
 		for (const sessao of ['sem vídeo', 'com vídeo']) {
 			if (sessao === 'com vídeo') await abrir(m);
 			for (const [tool, input] of [
 				['read', {path: chave}],
-				['read', {path: '~/.config/video-harness/elevenlabs.key'}],
+				['read', {path: '~/.config/video-harness/gemini.key'}],
 				['grep', {pattern: 'sk', path: join(homedir(), '.config', 'video-harness')}],
 				['find', {path: '~/.config/video-harness'}],
 				['ls', {path: join(homedir(), '.config', 'video-harness')}],
-				['bash', {command: 'cat ~/.config/video-harness/elevenlabs.key'}],
+				['bash', {command: 'cat ~/.config/video-harness/gemini.key'}],
 				['bash', {command: `head -c 5 ${chave}`}],
 			] as const) {
 				const r = await chamar(m, tool, input as Record<string, unknown>);
-				expect(r, `${sessao}: ${tool}`).toEqual({block: true, reason: expect.stringMatching(/chave da ElevenLabs/)});
+				expect(r, `${sessao}: ${tool}`).toEqual({block: true, reason: expect.stringMatching(/chave da Gemini API/)});
 			}
 		}
 	});
@@ -436,8 +438,10 @@ function raizComRender() {
 	return raiz;
 }
 
-function montarPapel(env: Record<string, string | undefined> = AMBIENTE_DO_REVISOR) {
+/** Sem `env`, o ambiente que `rodarPapel` monta: o papel, o vídeo e o render que a sessão julga (seq 10 e o hash do arquivo). */
+function montarPapel(envDado?: Record<string, string | undefined>) {
 	const raiz = raizComRender();
+	const env = envDado ?? {...AMBIENTE_DO_REVISOR, HARNESS_RENDER: `10:${artefatoDe(raiz, 'out/x.mp4').hash}`};
 	const deps: Deps = {raiz, executar: executorFalso(), fetch: (async () => new Response('')) as typeof fetch, arquivoDaChave: join(raiz, 'chave.key')};
 	const pi = piFalso();
 	instalar(pi.api, deps, () => [], env);
@@ -455,9 +459,15 @@ describe('uma sessão de papel (HARNESS_PAPEL no ambiente)', () => {
 		expect(ler('x', m.raiz).at(-1)).toMatchObject({
 			tipo: 'item_publicado',
 			tipoItem: 'revisao',
-			por: {tipo: 'agente', sessao: {id: 'sessao-pi-1', papel: 'revisor', modelo: {provedor: 'anthropic', id: 'claude-opus-5-5'}, origem: 'terminal'}},
+			por: {tipo: 'agente', sessao: {id: 'sessao-pi-1', papel: 'revisor', modelo: {provedor: 'anthropic', id: 'claude-opus-5-5'}, origem: 'terminal', render: {seq: 10, hash: artefatoDe(m.raiz, 'out/x.mp4').hash}}},
 		});
 		expect(m.pi.entradas).toEqual([]);
+	});
+
+	it('sem o render no ambiente, o revisor não registra veredito', async () => {
+		const m = montarPapel(AMBIENTE_DO_REVISOR);
+		await m.pi.dispara('session_start', {reason: 'startup'}, m.ctx);
+		await expect(executar(m, 'revisao_registrar', {veredito: 'entregar', achados: []})).rejects.toThrow(/não está presa a um render/);
 	});
 
 	it('o mesmo pedido, numa sessão sem papel, é recusado pelo core: revisao_registrar é só do revisor', async () => {
@@ -538,7 +548,9 @@ describe('/revisar', () => {
 	const revisorQueRegistra: Executor = async (_c, _a, {cwd, env, aoEscrever}) => {
 		aoEscrever?.(JSON.stringify({type: 'tool_execution_start', toolName: 'folha', args: {}}));
 		const deps: Deps = {raiz: cwd, executar: executorFalso(), fetch: (async () => new Response('')) as typeof fetch, arquivoDaChave: join(cwd, 'chave.key')};
-		const r = await usarFerramenta('revisao_registrar', {veredito: 'refazer', achados: [{quadro: 126, texto: 'texto cortado', gravidade: 'alta'}]}, {slug: env!.HARNESS_SLUG!, autor: revisor, deps});
+		const render = renderDoAmbiente(env ?? {});
+		const autor: Autor = {tipo: 'agente', sessao: {...(revisor as Extract<Autor, {tipo: 'agente'}>).sessao, ...(render && {render})}};
+		const r = await usarFerramenta('revisao_registrar', {veredito: 'refazer', achados: [{quadro: 126, texto: 'texto cortado', gravidade: 'alta'}]}, {slug: env!.HARNESS_SLUG!, autor, deps});
 		if (!r.ok) throw new Error(r.motivo);
 		return {codigo: 0, stdout: '', stderr: ''};
 	};

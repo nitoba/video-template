@@ -14,6 +14,14 @@ export default [
 	}),
 	definirSecao({
 		...TAMANHO,
+		id: 'tela-novo-video-luz-vertical',
+		titulo: '3.1 Novo vídeo · estilo luz, vertical e sem voz',
+		ordem: 85,
+		descricao: 'Estilo, formato e narração vão tipados até o bun run novo (--estilo luz, --vertical, --sem-narracao).',
+		Conteudo: () => <TelaDeCenario cenario="padrao" ui={{dialogo: {tipo: 'novo'}}} inicialDoNovo={{titulo: 'Alertas por e-mail', estilo: 'luz', vertical: true, narracao: false}} />,
+	}),
+	definirSecao({
+		...TAMANHO,
 		id: 'tela-novo-video-slug-existente',
 		titulo: '3.2 Novo vídeo · slug que já existe',
 		ordem: 85,

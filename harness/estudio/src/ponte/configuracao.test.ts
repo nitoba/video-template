@@ -86,11 +86,11 @@ describe('o que se diz do pi e das chaves', () => {
 
 	it('chaves: onde estão e se existem, sem ler o conteúdo', () => {
 		authDoPi();
-		writeFileSync(join(pasta, 'elevenlabs.key'), 'xi-SEGREDO');
+		writeFileSync(join(pasta, 'gemini.key'), 'AIza-SEGREDO');
 		expect(chavesGuardadas(pasta, join(pasta, 'pi')).find((c) => c.id === 'produto')).toMatchObject({rotulo: 'Login do produto', existe: false});
 		writeFileSync(join(pasta, 'produto.json'), JSON.stringify({produtos: {agro: {url: 'http://localhost:4200', email: 'a@b.c', senha: 'SEGREDO'}}}));
 		const chaves = chavesGuardadas(pasta, join(pasta, 'pi'));
-		expect(chaves).toMatchObject([{id: 'elevenlabs', existe: true}, {id: 'produto', existe: true}, {id: 'pi', existe: true}]);
+		expect(chaves).toMatchObject([{id: 'gemini', existe: true}, {id: 'produto', existe: true}, {id: 'pi', existe: true}]);
 		expect(chaves[1]!.onde).toMatch(/produto\.json$/);
 		expect(JSON.stringify(chaves)).not.toContain('SEGREDO');
 		expect(JSON.stringify(chaves)).not.toContain('a@b.c');

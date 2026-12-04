@@ -4,8 +4,9 @@ import {afterEach, describe, expect, it} from 'vitest';
 import {ATE_A_PROVA, ATE_O_TRATAMENTO, agente, escrever, executorFalso, gravarHistorico, limparRaizes, raizDeTeste} from './fixtures';
 import {ler, RAIZ_PADRAO} from './historico';
 import {carregarPapeis, papelPorNome} from './papeis';
-import {comandoDoPapel, contextoDoPapel, ErroDePapel, progressoDoRegistro, rodarPapel, VARIAVEL_DO_PAPEL, VARIAVEL_DO_VIDEO} from './papel';
+import {comandoDoPapel, contextoDoPapel, ErroDePapel, progressoDoRegistro, rodarPapel, VARIAVEL_DO_PAPEL, VARIAVEL_DO_RENDER, VARIAVEL_DO_VIDEO} from './papel';
 import {reduzir} from './estado';
+import {artefatoDe} from './artefatos';
 
 afterEach(limparRaizes);
 
@@ -24,14 +25,15 @@ function mundo() {
 	gravarHistorico(raiz, 'x', [
 		...ATE_A_PROVA,
 		{tipo: 'decisao', texto: 'escolhi o corte seco por preferência minha', por: agente}, // 10
-		{tipo: 'render_feito', alcance: 'prova', artefato: {caminho: 'out/x.mp4', hash: 'abc12345def'}, por: agente}, // 11
+		{tipo: 'render_feito', alcance: 'prova', artefato: artefatoDe(raiz, 'out/x.mp4'), por: agente}, // 11
+		{tipo: 'item_publicado', item: 'prova-11', tipoItem: 'prova', titulo: 'Prova', artefatos: [artefatoDe(raiz, 'out/x.mp4')], sessao: 's1', por: agente}, // 12
 		{
 			tipo: 'conferencia_feita',
 			render: 11,
 			por: agente,
 			achados: [{id: 'parado@12.35', origem: 'conferir', tipo: 'parado', em: 12.35, marco: 'gancho', texto: 'trecho parado de 1,4 s'}],
-		}, // 12
-		{tipo: 'achado_respondido', conferencia: 12, achado: 'parado@12.35', resposta: 'planejado, porque é o respiro do hero', por: agente}, // 13
+		}, // 13
+		{tipo: 'achado_respondido', conferencia: 13, achado: 'parado@12.35', resposta: 'planejado, porque é o respiro do hero', por: agente}, // 14
 	]);
 	return raiz;
 }
@@ -155,6 +157,25 @@ describe('rodarPapel, com um executor falso (nenhum teste chama o pi)', () => {
 		const raiz = mundo();
 		const executar = executorFalso(() => ({codigo: 1, stderr: 'No API key found for anthropic'}));
 		await expect(rodarPapel({papel: 'revisor', slug: 'x'}, {raiz, executar})).rejects.toThrow(/saiu com código 1:\nNo API key found/);
+	});
+
+	it('o revisor nasce preso ao render vigente: seq e hash vão no ambiente', async () => {
+		const raiz = mundo();
+		const executar = executorFalso();
+		await rodarPapel({papel: 'revisor', slug: 'x'}, {raiz, executar});
+		expect(executar.chamadas[0]!.env).toEqual({HARNESS_SLUG: 'x', HARNESS_PAPEL: 'revisor', [VARIAVEL_DO_RENDER]: `11:${artefatoDe(raiz, 'out/x.mp4').hash}`});
+	});
+
+	it.each([
+		['o render já tem revisão', (raiz: string) => gravarHistorico(raiz, 'x', [{tipo: 'item_publicado', item: 'revisao-11', tipoItem: 'revisao', titulo: 'r', artefatos: [], sessao: 'rev', revisao: {render: 11, veredito: 'entregar'}, por: agente}]), /já tem a revisão/],
+		['o render não tem item no feed', (raiz: string) => gravarHistorico(raiz, 'x', [{tipo: 'render_feito', alcance: 'prova', artefato: artefatoDe(raiz, 'out/x.mp4'), por: agente}]), /não tem item no feed/],
+		['o arquivo do render mudou no disco', (raiz: string) => escrever(raiz, 'out/x.mp4', 'render novo pela metade'), /mudou no disco desde o render 11/],
+	] as const)('recusa antes de abrir o revisor quando %s', async (_nome, preparar, motivo) => {
+		const raiz = mundo();
+		preparar(raiz);
+		const executar = executorFalso();
+		await expect(rodarPapel({papel: 'revisor', slug: 'x'}, {raiz, executar})).rejects.toThrow(motivo);
+		expect(executar.chamadas).toHaveLength(0);
 	});
 
 	it('recusa antes de chamar o pi: papel que não existe, fase em que ele não roda, vídeo legado', async () => {

@@ -44,7 +44,7 @@ import { imagemAbre } from "./pecas";
 describe("texto", () => {
   it("separa milhar com ponto", () => {
     expect([milhar(0), milhar(950), milhar(3720), milhar(12480), milhar(1234567)]).toEqual(["0", "950", "3.720", "12.480", "1.234.567"]);
-    expect(custoDoVideo({ gasto: 1240 })).toBe("1.240 créditos gastos");
+    expect(custoDoVideo({ gasto: 0.43 })).toBe("US$ 0,43 gastos");
   });
   it("escreve segundos com vírgula e tempo de achado como o player", () => {
     expect(segundos(4.2)).toBe("04,20");

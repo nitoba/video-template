@@ -1,6 +1,8 @@
-import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {afterEach, describe, expect, it} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {formatarDolares} from './custos';
+import {CONFIG_DA_NARRACAO} from './narracao';
 import {artefatoDe} from './artefatos';
 import type {Autor, Evento} from './esquemas';
 import {ehLegado, type Estado} from './estado';
@@ -12,22 +14,32 @@ import {carregar, ler} from './historico';
 afterEach(limparRaizes);
 
 const outro: Autor = {tipo: 'agente', sessao: {id: 's2', modelo: {provedor: 'anthropic', id: 'claude-opus-5-5'}, origem: 'terminal'}};
-const narracao = {beatBase: 20, falas: [{n: 1, ini: 0, fim: 3, texto: '[serious] Olá, mundo.'}, {n: 2, ini: 3, fim: 6, texto: 'Segunda fala.'}]}; // 68 créditos em 4 tomadas
-const CHAVE = 'sk_chave_de_teste';
+const narracao = {beatBase: 20, falas: [{n: 1, ini: 0, fim: 3, texto: '[serious] Olá, mundo.', voz: 'R'}, {n: 2, ini: 3, fim: 6, texto: 'Segunda fala.'}]}; // 4 tomadas de 3 s
+const CHAVE = 'AIza_chave_de_teste';
 
-type Corpo = {text: string};
+// O que a estimativa deve dar com os preços de 2026 (25 tokens por segundo a US$ 9 por milhão; texto a US$ 0,50 por milhão, 4 caracteres por token).
+const ESTILO = CONFIG_DA_NARRACAO.estiloPadrao;
+const dolares = (segundos: number, caracteres: number) => Math.round(segundos * 25 * 9 + (caracteres / 4) * 0.5) / 1e6;
+const FALA_1 = dolares(3, 'Olá, mundo.'.length + `serious, ${ESTILO}`.length);
+const FALA_2 = dolares(3, 'Segunda fala.'.length + ESTILO.length);
+const FALA_3 = dolares(3, 'Uma fala nova.'.length + ESTILO.length);
+const TOTAL = Math.round((2 * FALA_1 + 2 * FALA_2) * 1e6) / 1e6;
+
+type Corpo = {input: {content: {text: string}[]}[]; generation_config: {speech_config: {voice: string}[]}};
 type Mundo = ReturnType<typeof mundo>;
 
 /** Uma raiz temporária com o vídeo `x`, executor e fetch falsos. Nada aqui roda um script nem toca a rede. */
 function mundo(passos: Passo[], arquivos: Record<string, string> = {}) {
 	const raiz = raizDeTeste('x', arquivos);
 	gravarHistorico(raiz, 'x', passos);
-	const chamadasDeFetch: {url: string; chave: string; texto: string}[] = [];
+	const chamadasDeFetch: {url: string; chave: string; texto: string; voz: string}[] = [];
 	let falharNaChamada = 0;
 	const fetch = (async (url: string, init: RequestInit) => {
-		chamadasDeFetch.push({url, chave: (init.headers as Record<string, string>)['xi-api-key']!, texto: (JSON.parse(init.body as string) as Corpo).text});
-		if (chamadasDeFetch.length === falharNaChamada) return new Response('sem créditos', {status: 402});
-		return new Response(Buffer.from(`mp3 ${chamadasDeFetch.length}`), {status: 200});
+		const corpo = JSON.parse(init.body as string) as Corpo;
+		chamadasDeFetch.push({url, chave: (init.headers as Record<string, string>)['x-goog-api-key']!, texto: corpo.input[0]!.content[0]!.text, voz: corpo.generation_config.speech_config[0]!.voice});
+		if (chamadasDeFetch.length === falharNaChamada) return new Response(JSON.stringify({error: {status: 'RESOURCE_EXHAUSTED', message: 'sem cota'}}), {status: 429});
+		const wav = Buffer.from(`wav ${chamadasDeFetch.length}`).toString('base64');
+		return new Response(JSON.stringify({steps: [{type: 'model_output', content: [{type: 'audio', data: wav}]}]}), {status: 200});
 	}) as unknown as typeof globalThis.fetch;
 	const executar = executorFalso();
 	const deps = {raiz, executar, fetch, arquivoDaChave: join(raiz, 'chave.key')};
@@ -316,33 +328,38 @@ describe('render, conferir e responder aos achados', () => {
 });
 
 describe('narração: estimar, pedir o custo e gerar', () => {
+	// O preço do áudio muda em 01/01/2027: a data fica fixa para a estimativa não mudar com o dia em que o teste roda.
+	beforeEach(() => vi.useFakeTimers({toFake: ['Date'], now: new Date('2026-12-04T12:00:00Z')}));
+	afterEach(() => vi.useRealTimers());
+
 	it('narracao_estimar não gasta: não chama a rede nem registra geração', async () => {
 		const m = naNarracao();
 		const r = ok(await m.usar('narracao_estimar'));
-		expect(r.dados).toMatchObject({creditos: 68, jaGeradas: 0, creditosRestantes: 68});
+		expect(r.dados).toMatchObject({servico: 'gemini', dolares: TOTAL, jaGeradas: 0, dolaresRestantes: TOTAL});
+		expect(r.texto).toContain(formatarDolares(TOTAL));
 		expect(m.chamadasDeFetch).toHaveLength(0);
 	});
 
 	it('portao_pedir("narracao") põe a estimativa no pedido; um orçamento antigo do briefing, se houver, ainda recusa com veto', async () => {
-		const caro = naNarracao({}, {orcamento: {servico: 'elevenlabs', creditos: 50}});
+		const caro = naNarracao({}, {orcamento: {servico: 'gemini', dolares: TOTAL / 2}});
 		const r = recusa(await caro.usar('portao_pedir', {fase: 'narracao', resumo: 'x'}));
-		expect(r).toMatchObject({recusada: true, motivo: expect.stringMatching(/passa do orçamento antigo do briefing \(50/)});
+		expect(r).toMatchObject({recusada: true, motivo: expect.stringMatching(/passa do orçamento antigo do briefing \(US\$ 0,001 \(Gemini\)/)});
 		expect(caro.eventos().at(-1)).toMatchObject({tipo: 'veto', ferramenta: 'portao_pedir'});
 
-		const m = naNarracao({}, {orcamento: {servico: 'elevenlabs', creditos: 100}});
+		const m = naNarracao({}, {orcamento: {servico: 'gemini', dolares: 1}});
 		ok(await m.usar('portao_pedir', {fase: 'narracao', resumo: 'x'}));
-		expect(m.eventos().at(-1)).toMatchObject({tipo: 'portao_pedido', fase: 'narracao', custo: {servico: 'elevenlabs', creditos: 68}});
+		expect(m.eventos().at(-1)).toMatchObject({tipo: 'portao_pedido', fase: 'narracao', custo: {servico: 'gemini', dolares: TOTAL}});
 	});
 
 	it('sem orçamento (o normal agora), a estimativa vira o pedido sem limite nenhum', async () => {
 		const m = naNarracao();
 		ok(await m.usar('portao_pedir', {fase: 'narracao', resumo: 'x'}));
-		expect(m.eventos().at(-1)).toMatchObject({tipo: 'portao_pedido', custo: {creditos: 68}});
+		expect(m.eventos().at(-1)).toMatchObject({tipo: 'portao_pedido', custo: {servico: 'gemini', dolares: TOTAL}});
 	});
 
 	it('briefing_atualizar não aceita orçamento novo, só orcamento null (para tirar o antigo)', async () => {
 		const m = noTratamento();
-		const r = await m.usar('briefing_atualizar', {campos: {orcamento: {servico: 'elevenlabs', creditos: 900}}});
+		const r = await m.usar('briefing_atualizar', {campos: {orcamento: {servico: 'gemini', dolares: 900}}});
 		expect(r.ok ? '' : r.motivo).toMatch(/Não há mais orçamento por vídeo/);
 		ok(await m.usar('briefing_atualizar', {campos: {orcamento: null}}));
 		expect(m.estado().custos.orcamento).toBeNull();
@@ -360,27 +377,29 @@ describe('narração: estimar, pedir o custo e gerar', () => {
 	it('gera as quatro tomadas, registra cada uma, lê a chave na hora e nunca a mostra', async () => {
 		const m = naNarracao();
 		await aprovarCusto(m);
-		expect(recusa(await m.usar('narracao_gerar')).motivo).toMatch(/Sem chave da ElevenLabs/); // a chave é lida na hora de gerar
+		expect(recusa(await m.usar('narracao_gerar')).motivo).toMatch(/Sem chave da Gemini API/); // a chave é lida na hora de gerar
 		expect(m.chamadasDeFetch).toHaveLength(0);
 
 		writeFileSync(m.deps.arquivoDaChave, `${CHAVE}\n`);
-		process.env.ELEVENLABS_API_KEY = 'DO-AMBIENTE';
+		process.env.GEMINI_API_KEY = 'DO-AMBIENTE';
 		let r: Resultado;
 		try {
 			r = ok(await m.usar('narracao_gerar'));
 		} finally {
-			delete process.env.ELEVENLABS_API_KEY;
+			delete process.env.GEMINI_API_KEY;
 		}
 		expect(m.chamadasDeFetch.map((c) => c.chave)).toEqual([CHAVE, CHAVE, CHAVE, CHAVE]);
-		expect(m.chamadasDeFetch.map((c) => c.texto)).toEqual(['[serious] Olá, mundo.', '[serious] Olá, mundo.', 'Segunda fala.', 'Segunda fala.']);
+		expect(m.chamadasDeFetch.every((c) => c.url === 'https://generativelanguage.googleapis.com/v1beta/interactions')).toBe(true);
+		expect(m.chamadasDeFetch.map((c) => c.texto)).toEqual(['Olá, mundo.', 'Olá, mundo.', 'Segunda fala.', 'Segunda fala.']); // a marca [serious] virou estilo
+		expect(m.chamadasDeFetch.map((c) => c.voz)).toEqual(['pt-br-training-12', 'pt-br-training-12', 'pt-br-podcaster-7', 'pt-br-podcaster-7']); // R e a padrão M
 		expect(JSON.stringify(r)).not.toContain(CHAVE);
 		expect(readFileSync(join(m.raiz, 'src/videos/x/ANDAMENTO.md'), 'utf8')).not.toContain(CHAVE);
-		for (const arquivo of ['01-a', '01-b', '02-a', '02-b']) expect(existsSync(join(m.raiz, `public/x/voz/raw/${arquivo}.mp3`))).toBe(true);
+		for (const arquivo of ['01-a', '01-b', '02-a', '02-b']) expect(existsSync(join(m.raiz, `public/x/voz/raw/${arquivo}.wav`))).toBe(true);
 
 		const geracoes = m.eventos().filter((e) => e.tipo === 'geracao_feita');
 		expect(geracoes).toHaveLength(4);
-		expect(geracoes[0]).toMatchObject({arquivo: 'public/x/voz/raw/01-a.mp3', custo: {servico: 'elevenlabs', creditos: 21}});
-		expect(m.estado().custos).toMatchObject({aprovado: 68, gasto: 68});
+		expect(geracoes[0]).toMatchObject({arquivo: 'public/x/voz/raw/01-a.wav', custo: {servico: 'gemini', dolares: FALA_1}});
+		expect(m.estado().custos).toMatchObject({aprovado: TOTAL, gasto: TOTAL});
 		expect(JSON.stringify(m.eventos())).not.toContain(CHAVE);
 	});
 
@@ -401,15 +420,15 @@ describe('narração: estimar, pedir o custo e gerar', () => {
 		writeFileSync(m.deps.arquivoDaChave, CHAVE);
 		m.falharNaChamada(3);
 		const r = recusa(await m.usar('narracao_gerar'));
-		expect(r.motivo).toMatch(/HTTP 402.*Nada foi repetido/);
+		expect(r.motivo).toMatch(/HTTP 429.*RESOURCE_EXHAUSTED.*Nada foi repetido/);
 		expect(m.chamadasDeFetch).toHaveLength(3);
-		expect(m.estado().custos.gasto).toBe(42);
+		expect(m.estado().custos.gasto).toBeCloseTo(2 * FALA_1, 6);
 		expect(Object.keys(m.estado().geracoes)).toHaveLength(2);
 
 		m.falharNaChamada(0);
 		ok(await m.usar('narracao_gerar'));
 		expect(m.chamadasDeFetch.map((c) => c.texto).slice(3)).toEqual(['Segunda fala.', 'Segunda fala.']); // só as duas que faltavam
-		expect(m.estado().custos.gasto).toBe(68);
+		expect(m.estado().custos.gasto).toBe(TOTAL);
 	});
 
 	it('duas chamadas ao mesmo tempo não pagam as mesmas falas duas vezes', async () => {
@@ -433,18 +452,133 @@ describe('narração: estimar, pedir o custo e gerar', () => {
 		ok(await m.usar('narracao_gerar')); // terminou: a trava soltou, e não há mais nada a gerar
 	});
 
-	it('texto trocado por outro do mesmo tamanho: o total bate, mas o que já foi gasto não cobre as chaves novas', async () => {
+	it('texto trocado por outro do mesmo tamanho: o total bate, mas as chaves novas não foram aprovadas', async () => {
 		const m = naNarracao();
 		await aprovarCusto(m);
 		writeFileSync(m.deps.arquivoDaChave, CHAVE);
 		m.falharNaChamada(3);
-		recusa(await m.usar('narracao_gerar')); // gastou 42 na fala 1
+		recusa(await m.usar('narracao_gerar')); // gastou as duas tomadas da fala 1
 		m.falharNaChamada(0);
 		const trocada = {...narracao, falas: [{...narracao.falas[0]!, texto: '[serious] Oi, mundão.'}, narracao.falas[1]!]}; // mesmo tamanho, outra chave
 		escrever(m.raiz, 'src/videos/x/narracao.json', JSON.stringify(trocada));
 		const r = recusa(await m.usar('narracao_gerar'));
-		expect(r).toMatchObject({recusada: true, motivo: expect.stringMatching(/passa do aprovado \(68, já gastos 42\)/)});
+		expect(r).toMatchObject({recusada: true, motivo: expect.stringMatching(/não são as que foram aprovadas/)});
 		expect(m.chamadasDeFetch).toHaveLength(3);
+	});
+
+	it('portao_pedir("narracao") grava no pedido as chaves de cada geração da estimativa', async () => {
+		const m = naNarracao();
+		ok(await m.usar('portao_pedir', {fase: 'narracao', resumo: 'x'}));
+		const pedido = m.eventos().at(-1);
+		expect(pedido?.tipo === 'portao_pedido' && pedido.chaves).toHaveLength(4);
+	});
+
+	it('trocar a voz depois do custo aprovado (mesmo total, chaves outras) não gera', async () => {
+		const m = naNarracao();
+		await aprovarCusto(m);
+		writeFileSync(m.deps.arquivoDaChave, CHAVE);
+		const trocada = {...narracao, falas: [narracao.falas[0]!, {...narracao.falas[1]!, voz: 'R'}]}; // M → R: o preço não depende da voz
+		escrever(m.raiz, 'src/videos/x/narracao.json', JSON.stringify(trocada));
+		const r = recusa(await m.usar('narracao_gerar'));
+		expect(r.motivo).toMatch(/não são as que foram aprovadas/);
+		expect(m.chamadasDeFetch).toHaveLength(0);
+	});
+
+	it('um pedido de custo sem as chaves (de antes delas) não autoriza gerar: pede nova aprovação', async () => {
+		const m = naNarracao();
+		gravarHistorico(m.raiz, 'x', [{tipo: 'portao_pedido', fase: 'narracao', resumo: 'antigo', custo: {servico: 'gemini', dolares: TOTAL}, por: agente}, {tipo: 'portao_aprovado', pedido: 12}]);
+		writeFileSync(m.deps.arquivoDaChave, CHAVE);
+		expect(recusa(await m.usar('narracao_gerar')).motivo).toMatch(/não diz quais gerações/);
+		expect(m.chamadasDeFetch).toHaveLength(0);
+	});
+
+	it('cada tomada é reservada no histórico antes da chamada paga', async () => {
+		const m = naNarracao();
+		await aprovarCusto(m);
+		writeFileSync(m.deps.arquivoDaChave, CHAVE);
+		const reservadasNaHora: number[] = [];
+		const deps = {
+			...m.deps,
+			fetch: (async (url: string, init: RequestInit) => {
+				reservadasNaHora.push(ler('x', m.raiz).filter((e) => e.tipo === 'geracao_reservada').length);
+				return m.deps.fetch(url, init);
+			}) as unknown as typeof globalThis.fetch,
+		};
+		ok(await usarFerramenta('narracao_gerar', {}, {slug: 'x', autor: agente, deps}));
+		expect(reservadasNaHora).toEqual([1, 2, 3, 4]);
+		expect(m.estado().reservas).toEqual({});
+	});
+
+	it('uma chamada que caiu sem resposta deixa a tomada incerta: não gera de novo sozinho, e só a pessoa a libera', async () => {
+		const m = naNarracao();
+		await aprovarCusto(m);
+		writeFileSync(m.deps.arquivoDaChave, CHAVE);
+		let cair = true;
+		const deps = {
+			...m.deps,
+			fetch: (async (url: string, init: RequestInit) => {
+				if (cair) {
+					cair = false;
+					throw new TypeError('fetch failed'); // a rede caiu: não se sabe se o Gemini cobrou
+				}
+				return m.deps.fetch(url, init);
+			}) as unknown as typeof globalThis.fetch,
+		};
+		// Um WAV de uma tomada antiga, gravado antes da reserva, não prova que esta chamada chegou ao fim.
+		escrever(m.raiz, 'public/x/voz/raw/01-a.wav', 'tomada de outro texto');
+		utimesSync(join(m.raiz, 'public/x/voz/raw/01-a.wav'), new Date('2026-12-01T00:00:00Z'), new Date('2026-12-01T00:00:00Z'));
+		const usar = () => usarFerramenta('narracao_gerar', {}, {slug: 'x', autor: agente, deps});
+		recusa(await usar());
+		expect(Object.keys(m.estado().reservas)).toHaveLength(1);
+
+		const r = recusa(await usar());
+		expect(r.motivo).toMatch(/incerta.*01-a\.wav/s);
+		expect(r.motivo).toMatch(/harness liberar x/);
+		expect(m.chamadasDeFetch).toHaveLength(0); // nada foi chamado de novo
+
+		const [chave] = Object.keys(m.estado().reservas);
+		gravarHistorico(m.raiz, 'x', [{tipo: 'geracao_liberada', chave: chave!, motivo: 'a pessoa mandou gerar de novo', por: humano}]);
+		ok(await usar());
+		expect(m.chamadasDeFetch).toHaveLength(4);
+		expect(m.estado().custos.gasto).toBe(TOTAL);
+	});
+
+	it('uma tomada incerta cujo WAV foi gravado depois da reserva é registrada, sem chamar de novo', async () => {
+		const m = naNarracao();
+		await aprovarCusto(m);
+		writeFileSync(m.deps.arquivoDaChave, CHAVE);
+		let cair = true;
+		const deps = {
+			...m.deps,
+			fetch: (async (url: string, init: RequestInit) => {
+				if (cair) {
+					cair = false;
+					escrever(m.raiz, 'public/x/voz/raw/01-a.wav', 'wav gravado antes de o processo cair');
+					utimesSync(join(m.raiz, 'public/x/voz/raw/01-a.wav'), new Date('2026-12-04T12:00:05Z'), new Date('2026-12-04T12:00:05Z'));
+					throw new Error('o processo caiu antes de registrar');
+				}
+				return m.deps.fetch(url, init);
+			}) as unknown as typeof globalThis.fetch,
+		};
+		const usar = () => usarFerramenta('narracao_gerar', {}, {slug: 'x', autor: agente, deps});
+		recusa(await usar());
+		const r = ok(await usar());
+		expect(m.chamadasDeFetch).toHaveLength(3); // 01-a não foi pedida de novo
+		expect(m.eventos().filter((e) => e.tipo === 'geracao_feita')).toHaveLength(4);
+		expect(m.estado().custos.gasto).toBe(TOTAL);
+		expect(r.texto).toMatch(/01-a\.wav/);
+	});
+
+	it('o Gemini recusou (HTTP de erro): a reserva é liberada, e a próxima chamada gera a tomada', async () => {
+		const m = naNarracao();
+		await aprovarCusto(m);
+		writeFileSync(m.deps.arquivoDaChave, CHAVE);
+		m.falharNaChamada(1);
+		recusa(await m.usar('narracao_gerar'));
+		expect(m.estado().reservas).toEqual({});
+		expect(m.eventos().find((e) => e.tipo === 'geracao_liberada')).toMatchObject({motivo: expect.stringMatching(/HTTP 429/)});
+		ok(await m.usar('narracao_gerar'));
+		expect(m.estado().custos.gasto).toBe(TOTAL);
 	});
 
 	it('narração que mudou depois do custo aprovado não gera: as chaves novas não estavam na estimativa', async () => {
@@ -453,7 +587,7 @@ describe('narração: estimar, pedir o custo e gerar', () => {
 		writeFileSync(m.deps.arquivoDaChave, CHAVE);
 		escrever(m.raiz, 'src/videos/x/narracao.json', JSON.stringify({...narracao, falas: [...narracao.falas, {n: 3, ini: 6, fim: 9, texto: 'Uma fala nova.'}]}));
 		const r = recusa(await m.usar('narracao_gerar'));
-		expect(r).toMatchObject({recusada: true, motivo: expect.stringMatching(/mudou desde o custo aprovado \(aprovado 68 créditos, hoje 96\)/)});
+		expect(r).toMatchObject({recusada: true, motivo: expect.stringContaining(`mudou desde o custo aprovado (aprovado ${formatarDolares(TOTAL)} (Gemini), hoje ${formatarDolares(TOTAL + 2 * FALA_3)} (Gemini))`)});
 		expect(m.chamadasDeFetch).toHaveLength(0);
 		expect(m.eventos().at(-1)).toMatchObject({tipo: 'veto', ferramenta: 'narracao_gerar', camada: 'ferramenta'});
 	});
@@ -470,6 +604,18 @@ describe('video_criar', () => {
 		const r = ok(await usarFerramenta('video_criar', {slug: 'novo-video', marca: 'agrotrace', titulo: 'Teste'}, {autor: agente, deps: {...m.deps, executar}}));
 		expect(executar.chamadas).toEqual([{comando: 'bun', args: ['run', 'novo', 'novo-video', '--marca', 'agrotrace', '--titulo', 'Teste']}]);
 		expect(r.texto).toMatch(/Vídeo novo-video criado.*Fase atual: pedido/s);
+	});
+
+	it('estilo, formato e narração do pedido vão ao script (--estilo, --vertical, --sem-narracao)', async () => {
+		const m = mundo([]);
+		const executar = executorFalso((c, cwd) => {
+			mkdirSync(join(cwd, 'src/videos/reel'), {recursive: true});
+			gravarHistorico(cwd, 'reel', [ATE_O_TRATAMENTO[0]!]);
+		});
+		ok(await usarFerramenta('video_criar', {slug: 'reel', estilo: 'luz', vertical: true, narracao: false}, {autor: agente, deps: {...m.deps, executar}}));
+		expect(executar.chamadas[0]!.args).toEqual(['run', 'novo', 'reel', '--estilo', 'luz', '--vertical', '--sem-narracao']);
+		recusa(await usarFerramenta('video_criar', {slug: 'reel2', narracao: 'nao'}, {autor: agente, deps: {...m.deps, executar}}));
+		expect(executar.chamadas).toHaveLength(1);
 	});
 
 	it('o slug da sessão vale quando o argumento não traz um; slug fora de kebab-case é recusado antes de rodar', async () => {

@@ -18,6 +18,17 @@ describe('novo', () => {
 		]);
 	});
 
+	it('estilo e narração: só vão quando a pessoa mudou o padrão (--estilo luz, --sem-narracao)', async () => {
+		const raiz = raizDeTeste('x');
+		const fake = executorFalso(() => ({stdout: 'Vídeo criado'}));
+		await novo(amb(raiz, fake), {slug: 'reel', marca: 'agrotrace', estilo: 'luz', vertical: true, narracao: false});
+		await novo(amb(raiz, fake), {slug: 'padrao', estilo: 'papel', vertical: false, narracao: true});
+		expect(fake.chamadas).toEqual([
+			{comando: 'bun', args: ['run', 'novo', 'reel', '--marca', 'agrotrace', '--estilo', 'luz', '--vertical', '--sem-narracao']},
+			{comando: 'bun', args: ['run', 'novo', 'padrao', '--estilo', 'papel']},
+		]);
+	});
+
 	it('script que falha vira ErroDeAcao com o fim do stderr', async () => {
 		const fake = executorFalso(() => ({codigo: 1, stderr: 'Já existe: src/videos/x'}));
 		await expect(novo(amb(raizDeTeste('x'), fake), {slug: 'x'})).rejects.toThrow(/bun run novo x falhou \(código 1\):\nJá existe/);

@@ -50,7 +50,7 @@ export function aplicarEntrada(m: ModeloDeTela, entrada: Mensagem | AcaoLocal, a
 		case 'lista':
 			return {...m, videos: entrada.videos};
 		case 'snapshot':
-			return aplicarSnapshot(m, entrada.slug, entrada.estado, agora, entrada.historico);
+			return aplicarSnapshot(m, entrada.slug, entrada.estado, agora, entrada.historico, entrada.desfaziveis);
 		case 'evento':
 			return aplicarEvento(m, entrada.slug, entrada.evento, agora);
 		case 'agente':
@@ -80,7 +80,7 @@ function noVideo(m: ModeloDeTela, slug: string, f: (v: VideoNoModelo) => VideoNo
 // ---------------------------------------------------------------------------------------------------------------
 // Snapshot e eventos
 
-function aplicarSnapshot(m: ModeloDeTela, slug: string, estado: Estado | {legado: true; slug: string}, agora: number, historico: readonly Evento[] = []): ModeloDeTela {
+function aplicarSnapshot(m: ModeloDeTela, slug: string, estado: Estado | {legado: true; slug: string}, agora: number, historico: readonly Evento[] = [], desfaziveis: readonly number[] = []): ModeloDeTela {
 	return noVideo(m, slug, (v) => {
 		if (ehLegado(estado)) return {...v, carga: 'legado', erroDeCarga: undefined, estado: undefined};
 		// A hora e o autor vêm do histórico do snapshot (ou de um evento que já chegou); o que só o `Estado` conhece entra sem hora.
@@ -106,10 +106,12 @@ function aplicarSnapshot(m: ModeloDeTela, slug: string, estado: Estado | {legado
 			else if (p.situacao === 'pendente') paradas.push({pedido: p.pedido, fase, resumo: p.resumo, artefato: p.artefato, custo: p.custo, pediuEm: pediuEm || agora, apos: 0});
 			else paradas.push({pedido: p.pedido, fase, resumo, artefato: p.situacao === 'aprovado' ? p.artefato : undefined, pediuEm, apos: 0, decisao: {tipo: 'aprovada', em: decisao ? Date.parse(decisao.em) || 0 : 0}});
 		}
-		// Os vetos do passado já foram vistos: voltam dispensados, para não reaparecerem como aviso a cada abertura.
+		// Os vetos do passado já foram vistos e voltam dispensados, menos os que a ponte ainda sabe desfazer: esses seguem com o botão até a pessoa escolher.
 		const vetos = [...v.vetos];
 		for (const ev of historico) {
-			if (ev.tipo === 'veto' && !vetos.some((x) => x.veto === ev.seq)) vetos.push({veto: ev.seq, sessao: ev.sessao, ferramenta: ev.ferramenta, motivo: ev.motivo, camada: ev.camada, em: Date.parse(ev.em) || 0, dispensado: true});
+			if (ev.tipo === 'veto' && !vetos.some((x) => x.veto === ev.seq)) {
+				vetos.push({veto: ev.seq, sessao: ev.sessao, ferramenta: ev.ferramenta, motivo: ev.motivo, camada: ev.camada, em: Date.parse(ev.em) || 0, dispensado: !(ev.camada === 'auditoria' && desfaziveis.includes(ev.seq))});
+			}
 		}
 		const eventos = v.eventos.length > 0 ? v.eventos : [...historico];
 		return {...v, carga: 'pronto', erroDeCarga: undefined, estado, itens, paradas, vetos, eventos};
@@ -320,5 +322,14 @@ function aplicarLocal(m: ModeloDeTela, a: AcaoLocal, agora: number): ModeloDeTel
 			return noVideo(m, a.slug, (v) => ({...v, itens: v.itens.map((i) => (i.id === a.item && i.novo ? {...i, novo: false} : i))}));
 		case 'local_veto_dispensado':
 			return noVideo(m, a.slug, (v) => ({...v, vetos: v.vetos.map((x) => (x.veto === a.veto ? {...x, dispensado: true} : x))}));
+		case 'local_falha_de_acao':
+			return {...m, falha: {titulo: a.titulo, texto: a.texto}};
+		case 'local_falha_dispensada':
+			return m.falha ? {...m, falha: undefined} : m;
+		case 'local_arquivos':
+			// Só o vídeo que já está aberto guarda a lista; uma resposta que chega depois de a pasta trocar não cria vídeo do nada.
+			return m.abertos[a.slug] ? noVideo(m, a.slug, (v) => (mesmaLista(v.arquivos, a.arquivos) ? v : {...v, arquivos: a.arquivos})) : m;
 	}
 }
+
+const mesmaLista = (a: readonly string[] | undefined, b: readonly string[]) => a !== undefined && a.length === b.length && a.every((x, i) => x === b[i]);

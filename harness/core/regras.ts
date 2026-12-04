@@ -93,10 +93,10 @@ export function podeUsar(e: VideoEstado, ferramenta: NomeFerramenta, args?: unkn
 	return ok;
 }
 
-// A chave da ElevenLabs
+// A chave da Gemini API
 
 /**
- * A pasta fora do repositório onde moram a chave da ElevenLabs (`elevenlabs.key`, que só `narracao_gerar` lê, na hora de gerar) e o
+ * A pasta fora do repositório onde moram a chave da Gemini API (`gemini.key`, que só `narracao_gerar` lê, na hora de gerar) e o
  * login do produto (`produto.json`, que só o navegador de captura lê, ao entrar). `podeLer` recusa a pasta inteira.
  */
 export function diretorioDaChave(): string {
@@ -104,11 +104,11 @@ export function diretorioDaChave(): string {
 }
 
 export function arquivoDaChave(): string {
-	return resolve(diretorioDaChave(), 'elevenlabs.key');
+	return resolve(diretorioDaChave(), 'gemini.key');
 }
 
 const MOTIVO_CHAVE =
-	'A chave da ElevenLabs fica fora do repositório e só o core a lê, dentro de narracao_gerar. O login do produto (produto.json) também: só o navegador de captura o lê, ao entrar. Não leia, liste nem copie esse caminho: use narracao_estimar e narracao_gerar, e tela_capturar (que entra sozinha).';
+	'A chave da Gemini API fica fora do repositório e só o core a lê, dentro de narracao_gerar. O login do produto (produto.json) também: só o navegador de captura o lê, ao entrar. Não leia, liste nem copie esse caminho: use narracao_estimar e narracao_gerar, e tela_capturar (que entra sozinha).';
 
 function expandir(caminho: string): string {
 	return caminho
@@ -191,22 +191,29 @@ const EXECUTORES = [['bun', 'run'], ['bun'], ['npm', 'run'], ['pnpm', 'run'], ['
 const doScript = (nome: string) => (t: string[]) => EXECUTORES.some((x) => comeca(...x, nome)(t));
 const rodaArquivo = (interpretadores: string[], sufixo: string) => (t: string[]) =>
 	interpretadores.includes(t[0] ?? '') && t.slice(1).some((x) => x.endsWith(sufixo));
+/** Um script .mjs do repositório, chamado direto (pelo shebang) ou por um interpretador, inclusive via `bunx`/`npx`. */
+const rodaScript = (sufixo: string) => (t: string[]) =>
+	(t[0] ?? '').endsWith(sufixo) || rodaArquivo(['node', 'bun', 'deno', 'tsx', 'bunx', 'npx', 'pnpx'], sufixo)(t);
+const USE_NARRACAO = 'narracao_gerar (e narracao_estimar para ver o custo antes)';
 
 /** Uma rede, não uma prova: quem quiser contornar pelo bash consegue. O que custa dinheiro não depende dela. */
 const REDE: Rede[] = [
 	{casa: doScript('render'), use: 'render'},
 	{casa: (t) => t[0] === 'scripts/render.sh' || t[0] === './scripts/render.sh' || rodaArquivo(['bash', 'sh'], 'scripts/render.sh')(t), use: 'render'},
 	{casa: (t) => ['bunx', 'npx'].includes(t[0] ?? '') && t[1] === 'remotion' && t[2] === 'render', use: 'render'},
-	{casa: doScript('narrar'), use: 'narracao_gerar (e narracao_estimar para ver o custo antes)'},
-	{casa: rodaArquivo(['node', 'bun'], 'scripts/narrar.mjs'), use: 'narracao_gerar (e narracao_estimar para ver o custo antes)'},
+	{casa: doScript('narrar'), use: USE_NARRACAO},
+	{casa: rodaScript('scripts/narrar.mjs'), use: USE_NARRACAO},
+	// A voz custa dinheiro: dentro do harness ela só sai por narracao_gerar, depois do custo aprovado. O script fica para quem roda fora.
+	{casa: doScript('voz'), use: USE_NARRACAO},
+	{casa: rodaScript('scripts/voz.mjs'), use: USE_NARRACAO},
 	{casa: doScript('conferir'), use: 'conferir'},
 	{casa: rodaArquivo(['node', 'bun'], 'scripts/conferir.mjs'), use: 'conferir'},
 	{casa: doScript('audio'), use: 'conferir'},
 	{casa: (t) => comeca('uv', 'run')(t) && t.some((x) => x.endsWith('scripts/audio.py')), use: 'conferir'},
 	{casa: rodaArquivo(['python', 'python3'], 'scripts/audio.py'), use: 'conferir'},
 	{
-		casa: (t) => ['curl', 'wget', 'http', 'https', 'xh'].includes(t[0] ?? '') && t.some((x) => x.toLowerCase().includes('elevenlabs')),
-		use: 'narracao_estimar e narracao_gerar (a chave da ElevenLabs não está neste ambiente)',
+		casa: (t) => ['curl', 'wget', 'http', 'https', 'xh'].includes(t[0] ?? '') && t.some((x) => x.toLowerCase().includes('generativelanguage.googleapis.com')),
+		use: 'narracao_estimar e narracao_gerar (a chave da Gemini API não está neste ambiente)',
 	},
 ];
 
@@ -219,14 +226,29 @@ function tokens(trecho: string): string[] {
 const MOTIVO_ARQUIVO_DO_CORE =
 	'historico.jsonl, ANDAMENTO.md, .trava e .aprovados são do core: não os leia, grave nem mova pelo bash. Use video_estado para ler o estado e as ferramentas do harness para registrar.';
 const MOTIVO_APROVAR = 'Quem aprova é você, o humano, pelo /aprovar ou pelo terminal. O agente pede com portao_pedir e termina o turno.';
+const MOTIVO_LIBERAR = 'Liberar uma tomada incerta é decisão do humano (pode cobrar outra vez). Diga a ele qual tomada ficou incerta e termine o turno.';
 const ehCli = (x: string) => x === 'harness' || x.includes('harness/cli');
 
+/**
+ * O que custa dinheiro ou é decisão do humano casa no texto inteiro do comando, não nos tokens: assim `sh -c '…'`, `env X=1 …`,
+ * `cd scripts && ./voz.mjs`, aspas e caminhos absolutos do interpretador não passam por fora.
+ */
+const executa = (arquivo: string) =>
+	new RegExp(`(^|[;&|(\\n'"]|\\b(?:node|bun|deno|tsx|bunx|npx|pnpx|exec)\\b)\\s*["']?(?:\\S*/)?${arquivo}\\.mjs\\b|\\b(?:run|bun|pnpm|yarn)\\s+["']?${arquivo}\\b`, 'i');
+const SCRIPT_DA_VOZ = executa('voz');
+const SCRIPT_DO_NARRAR = executa('narrar');
+const CLI_COM = (acao: string) => new RegExp(`(\\brun\\s+["']?harness|harness/cli)[^;&|\\n]*\\b${acao}\\b`, 'i');
+
 export function podeRodar(_e: VideoEstado, comando: string): Veredito {
-	if (/video-harness|elevenlabs\.key|produto\.json/i.test(comando)) return recusa(MOTIVO_CHAVE);
+	if (/video-harness|gemini\.key|produto\.json/i.test(comando)) return recusa(MOTIVO_CHAVE);
 	if (/historico\.jsonl|ANDAMENTO\.md|\.trava\b|\.aprovados\b/.test(comando)) return recusa(MOTIVO_ARQUIVO_DO_CORE);
+	if (SCRIPT_DA_VOZ.test(comando) || SCRIPT_DO_NARRAR.test(comando)) return recusa(`Não rode o script de voz nem o de narração pelo bash. Use a ferramenta ${USE_NARRACAO}: ela respeita o custo aprovado e registra cada geração.`);
+	if (CLI_COM('liberar').test(comando)) return recusa(MOTIVO_LIBERAR);
+	if (CLI_COM('aprovar').test(comando)) return recusa(MOTIVO_APROVAR);
 	for (const trecho of comando.split(/&&|\|\||[;|\n]/)) {
 		const t = tokens(trecho);
 		if (t.includes('aprovar') && t.some(ehCli)) return recusa(MOTIVO_APROVAR);
+		if (t.includes('liberar') && t.some(ehCli)) return recusa(MOTIVO_LIBERAR);
 		const achada = REDE.find((r) => r.casa(t));
 		if (achada) return recusa(`Não rode \`${t.join(' ')}\` pelo bash. Use a ferramenta ${achada.use}: ela respeita os portões e registra no histórico.`);
 	}

@@ -21,6 +21,12 @@ export function milhar(n: number): string {
   return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 }
 
+/** 0.43 vira "US$ 0,43"; abaixo de dez centavos, três casas ("US$ 0,043"). */
+export function dolares(n: number): string {
+  if (n === 0) return "US$ 0";
+  return `US$ ${n.toFixed(n < 0.1 ? 3 : 2).replace(".", ",")}`;
+}
+
 /** 4.2 vira "04,20"; 18.67 vira "18,67": segundos com vírgula e duas casas, como no timecode do player. */
 export function segundos(s: number): string {
   const [inteiro, frac] = s.toFixed(2).split(".") as [string, string];
@@ -90,7 +96,7 @@ export function linhasDaLateral(videos: readonly VideoDaLista[], busca: string, 
 }
 
 /** Os vídeos que a lateral recolhida mostra: só os que têm estado (legado não tem sigla). */
-export const videosDaColuna = (videos: readonly VideoDaLista[], busca = ""): VideoAtivo[] => videos.filter((v): v is VideoAtivo => !v.legado && acha(v, busca));
+export const videosDaColuna = (videos: readonly VideoDaLista[], busca = ""): VideoAtivo[] => videos.filter((v): v is VideoAtivo => !v.legado && !("ilegivel" in v) && acha(v, busca));
 
 // ---------------------------------------------------------------------------------------------------------------
 // Cabeçalho
@@ -130,8 +136,8 @@ export function textoDoStatus(pi: StatusDoPi): string {
   }
 }
 
-/** Os créditos gastos no vídeo, só como informação: não há orçamento nem limite. */
-export const custoDoVideo = (c: { gasto: number }): string => `${milhar(c.gasto)} créditos gastos`;
+/** O que a voz custou no vídeo, em dólares, só como informação: não há orçamento nem limite. */
+export const custoDoVideo = (c: { gasto: number }): string => `${dolares(c.gasto)} gastos`;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Feed

@@ -1,17 +1,25 @@
 #!/usr/bin/env node
-// Narração (ElevenLabs; tomadas em public/<slug>/voz/raw/NN-a.mp3 e NN-b.mp3, geradas pela skill narracao).
+// Narração (tomadas do Gemini TTS em public/<slug>/voz/raw/NN-a.wav e NN-b.wav, geradas por `bun run voz`).
 // Corta o silêncio das bordas, encaixa cada fala na janela de src/videos/<slug>/narracao.json (acelera no máximo
 // 10% e, se ainda não couber, empurra a próxima), nivela a -18 LUFS e mistura com a trilha, que abaixa por baixo
 // da voz. Gera public/<slug>/trilha-narrada.wav e out/<slug>-narrado.mp4 (sem recodificar a imagem de out/<slug>.mp4).
-// Uso: bun run narrar <slug>   PLAN_ONLY=1 só imprime o encaixe · TAKES="7:b,12:b" troca tomadas · STEMS=1 salva voz e trilha
+// Uso: bun run narrar <slug>   PLAN_ONLY=1 só imprime o encaixe · TAKES="7:b,12:b" troca tomadas (sem ele, vale o campo
+// `tomada` de cada fala, ou `a`) · STEMS=1 salva voz e trilha
 import {spawnSync} from 'node:child_process';
-import {existsSync, readFileSync} from 'node:fs';
-import {dirname, resolve} from 'node:path';
+import {existsSync, readFileSync, realpathSync} from 'node:fs';
+import {dirname, isAbsolute, relative, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const slug = process.argv[2];
 if (!slug) throw new Error('Uso: bun run narrar <slug>');
+// O slug e a tomada viram partes de caminho: só letras, números, "-" e "_", e o arquivo real tem de ficar em public/<slug>/voz/raw.
+const NOME = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
+if (!NOME.test(slug)) throw new Error(`slug inválido: "${slug}" (use letras, números, "-" e "_")`);
+const dentro = (arquivo, pasta) => {
+	const r = relative(realpathSync(pasta), realpathSync(arquivo));
+	return r !== '' && !r.startsWith('..') && !isAbsolute(r);
+};
 const V = resolve(root, 'src/videos', slug);
 const tl = JSON.parse(readFileSync(resolve(V, 'timeline.json'), 'utf8'));
 const END = tl.scenes.reduce((a, s) => a + s.duration, 0) / tl.fps;
@@ -36,13 +44,16 @@ const lufs = (f) => {
 const falas = narr.falas;
 if (!falas.length) throw new Error(`Sem falas em src/videos/${slug}/narracao.json`);
 let prevEnd = 0;
-const plan = falas.map(({n, ini, fim}) => {
+const plan = falas.map(({n, ini, fim, tomada}) => {
 	const id = String(n).padStart(2, '0');
-	const take = Object.fromEntries((process.env.TAKES ?? '').split(',').filter(Boolean).map((s) => s.split(':')))[String(n)] ?? 'a';
-	const raw = resolve(root, 'public', slug, 'voz/raw', `${id}-${take}.mp3`);
+	const take = Object.fromEntries((process.env.TAKES ?? '').split(',').filter(Boolean).map((s) => s.split(':')))[String(n)] ?? tomada ?? 'a';
+	if (!NOME.test(take)) throw new Error(`tomada inválida na fala ${n}: "${take}" (use letras, números, "-" e "_")`);
+	const pastaDasTomadas = resolve(root, 'public', slug, 'voz/raw');
+	const raw = ['wav', 'mp3'].map((ext) => resolve(pastaDasTomadas, `${id}-${take}.${ext}`)).find(existsSync);
+	if (!raw) throw new Error(`Sem a tomada ${id}-${take} em public/${slug}/voz/raw (gere com bun run voz ${slug}).`);
+	if (!dentro(raw, pastaDasTomadas)) throw new Error(`A tomada ${id}-${take} aponta para fora de public/${slug}/voz/raw.`);
 	const file = resolve(root, 'public', slug, 'voz', `${id}.wav`);
-	if (!existsSync(file) || process.env.RETRIM || process.env.TAKES)
-		run('ffmpeg', ['-v', 'error', '-y', '-i', raw, '-af', 'silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.03,areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.08,areverse', '-ar', '48000', file]);
+	run('ffmpeg', ['-v', 'error', '-y', '-i', raw, '-af', 'silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.03,areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.08,areverse', '-ar', '48000', file]);
 	const d = dur(file);
 	const start = Math.max(ini * K, prevEnd + GAP);
 	const tempo = Math.min(MAX_TEMPO, Math.max(1, d / Math.max(0.1, fim * K - start)));

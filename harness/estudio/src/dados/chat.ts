@@ -62,7 +62,7 @@ export const PARADA_CUSTO = {
   titulo: "Gerar a narração?",
   descricao: "12 falas, duas tomadas cada, voz e modelo da skill de narração.",
   numeros: [
-    { rotulo: "créditos", valor: "1.240" },
+    { rotulo: "custo estimado", valor: "US$ 0,43" },
   ],
 } as const;
 export const PARADA_CONFIRMACAO = {
@@ -79,16 +79,6 @@ export const PARADA_VENCIDA = {
   agora: "7be0d415",
 } as const;
 
-export const COMANDOS = [
-  { id: "aprovar", icone: "check", rotulo: "/aprovar", detalhe: "aprova a parada pendente" },
-  { id: "revisar", icone: "scan-eye", rotulo: "/revisar", detalhe: "pede a revisão de contexto limpo" },
-  { id: "video-continuar", icone: "film", rotulo: "/video continuar", detalhe: "troca o vídeo desta sessão" },
-  { id: "video-estado", icone: "list-checks", rotulo: "/video estado", detalhe: "mostra o andamento" },
-] as const;
-export const ARQUIVOS_DO_VIDEO = [
-  { id: "tratamento", icone: "file-text", rotulo: "tratamento.md", detalhe: "src/videos/validacao" },
-  { id: "timeline", icone: "file-json", rotulo: "timeline.json", detalhe: "src/videos/validacao" },
-] as const;
 export const TEXTO_DO_COMPOSER = "Troca a abertura do plano 1: em vez da fila, abre no zip chegando na JBS. Depois renderiza a prova.";
 export const TEXTO_NA_FILA = "Também deixa o texto do card em duas linhas.";
 export const TEXTO_DO_COMPOSER_TRABALHANDO = "Depois usa o marco fecho como saída";

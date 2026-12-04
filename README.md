@@ -90,7 +90,8 @@ pela narração), `story.ts` (marca, timeline, telas, câmera), `Video.tsx` (cen
 - **Chrome DevTools MCP** (`.mcp.json`): captura das telas reais no Chrome já logado. O usuário sobe só a API
   e o frontend necessário.
 - **LottieFiles Creator MCP** (`.mcp.json`): animações de apoio. Precisa de login (`/mcp` no Claude Code).
-- **ElevenLabs** (conector do Claude): narração com a voz `fqxJm1hoJoe9YcGuwtGY`, modelo `eleven_v4`.
+- **Gemini 3.8 Flash TTS** (Gemini API do Google AI Studio): narração em dueto com as vozes `pt-br-training-12` e
+  `pt-br-podcaster-7` (`bun run voz`). A chave fica em `~/.config/video-harness/gemini.key`.
 - Bun 1.4+, Node 24, ffmpeg e GPU (o render usa ANGLE).
 
 ## Marca nova

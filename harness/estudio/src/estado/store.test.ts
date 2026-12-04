@@ -171,7 +171,7 @@ describe('store: vídeo, eventos e paradas (roteiro)', () => {
 		expect(videosDaLateral(c.store.ler()).find((x) => x.slug === c.slug)).toMatchObject({pi: 'trabalhando'}); // o pi segue sozinho
 		await c.agir({tipo: 'listar'}, 6000);
 		v = c.store.ler().abertos[c.slug]!;
-		expect(paradasPendentesDe(v)).toMatchObject([{fase: 'narracao', custo: {creditos: 1240}}]);
+		expect(paradasPendentesDe(v)).toMatchObject([{fase: 'narracao', custo: {dolares: 0.43}}]);
 		expect(statusDoPi(v, 0).estado).toBe('espera');
 	});
 
@@ -288,11 +288,11 @@ describe('derivados: meta e custo', () => {
 		expect(textoDaMeta({tipo: 'comentarios_resolvidos', item: 'prova-31'})).toBe('até resolver os comentários de prova-31');
 	});
 
-	it('o cabeçalho só mostra os créditos gastos quando há gasto, sem limite nenhum', async () => {
+	it('o cabeçalho só mostra o gasto da voz quando há gasto, sem limite nenhum', async () => {
 		const c = await montarCenario('padrao');
 		const v = c.modelo.abertos[c.slug]!;
 		expect(cabecalhoDoVideo(v, undefined, 0).custo).toBeUndefined();
-		const gastou = {...v, estado: {...v.estado!, custos: {...v.estado!.custos, gasto: 1240}}};
-		expect(cabecalhoDoVideo(gastou, undefined, 0).custo).toEqual({gasto: 1240});
+		const gastou = {...v, estado: {...v.estado!, custos: {...v.estado!.custos, gasto: 0.43}}};
+		expect(cabecalhoDoVideo(gastou, undefined, 0).custo).toEqual({gasto: 0.43});
 	});
 });

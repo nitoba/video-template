@@ -36,10 +36,10 @@ export default definirSecao({
       <Bloco titulo="Aberta e recolhida, nos estados do quadro">
         <Linha e={{ gap: espaco[8], alignItems: "start" }}>
           <QuadroDeExemplo largura={248} altura={760}>
-            <LateralDeVideos videos={VIDEOS_DA_LATERAL} selecionado="validacao-atendimentos-2" creditosDaVoz={3720} forcar={{ "reserva-de-horario": "hover", "alertas-por-email": "foco" }} prefixo="fixa" />
+            <LateralDeVideos videos={VIDEOS_DA_LATERAL} selecionado="validacao-atendimentos-2" gastoDaVoz={1.12} forcar={{ "reserva-de-horario": "hover", "alertas-por-email": "foco" }} prefixo="fixa" />
           </QuadroDeExemplo>
           <QuadroDeExemplo largura={56} altura={760}>
-            <LateralDeVideos videos={VIDEOS_DA_LATERAL} selecionado="validacao-atendimentos-2" creditosDaVoz={3720} recolhida prefixo="fixa-recolhida" />
+            <LateralDeVideos videos={VIDEOS_DA_LATERAL} selecionado="validacao-atendimentos-2" gastoDaVoz={1.12} recolhida prefixo="fixa-recolhida" />
           </QuadroDeExemplo>
           <Coluna e={{ gap: 10, width: 300, paddingTop: espaco[1] }}>
             {ESTADOS.map(([nome, desc]) => (
@@ -56,22 +56,22 @@ export default definirSecao({
         <Linha e={{ gap: espaco[8], alignItems: "start" }}>
           <Celula legenda="sem vídeos">
             <QuadroDeExemplo largura={248} altura={420}>
-              <LateralDeVideos videos={[]} creditosDaVoz={0} prefixo="vazia" />
+              <LateralDeVideos videos={[]} gastoDaVoz={0} prefixo="vazia" />
             </QuadroDeExemplo>
           </Celula>
           <Celula legenda="busca sem resultado">
             <QuadroDeExemplo largura={248} altura={420}>
-              <LateralDeVideos videos={VIDEOS_DA_LATERAL} buscaInicial="zzz" creditosDaVoz={3720} prefixo="busca" />
+              <LateralDeVideos videos={VIDEOS_DA_LATERAL} buscaInicial="zzz" gastoDaVoz={1.12} prefixo="busca" />
             </QuadroDeExemplo>
           </Celula>
           <Celula legenda="busca que acha (reserva)">
             <QuadroDeExemplo largura={248} altura={420}>
-              <LateralDeVideos videos={VIDEOS_DA_LATERAL} buscaInicial="reserva" creditosDaVoz={3720} prefixo="busca-acha" />
+              <LateralDeVideos videos={VIDEOS_DA_LATERAL} buscaInicial="reserva" gastoDaVoz={1.12} prefixo="busca-acha" />
             </QuadroDeExemplo>
           </Celula>
           <Celula legenda="títulos longos">
             <QuadroDeExemplo largura={248} altura={420}>
-              <LateralDeVideos videos={LONGOS} selecionado="titulo-longo" creditosDaVoz={12480} prefixo="longos" />
+              <LateralDeVideos videos={LONGOS} selecionado="titulo-longo" gastoDaVoz={3.74} prefixo="longos" />
             </QuadroDeExemplo>
           </Celula>
         </Linha>

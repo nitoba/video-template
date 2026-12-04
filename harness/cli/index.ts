@@ -2,10 +2,11 @@ import {createInterface} from 'node:readline/promises';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {agenteDoTerminal, humano} from '../core/autores';
+import {textoDoCusto} from '../core/custos';
 import {ehLegado} from '../core/estado';
 import {carregar} from '../core/historico';
 import {depsPadrao, FERRAMENTAS, usarFerramenta, type Deps} from '../core/ferramentas';
-import {aprovar, listarVideos, pedidosPendentes} from '../core/videos';
+import {aprovar, liberarGeracao, listarVideos, pedidosPendentes} from '../core/videos';
 
 export type Io = {
 	out(texto: string): void;
@@ -18,6 +19,7 @@ const AJUDA = `Uso: bun run harness <comando> ...
   listar                              os vídeos, a fase e se algum portão espera você
   estado <slug> [--json]              o estado, o contexto da fase e o que falta
   aprovar <slug> <pedido> [--sim]     aprova um pedido de portão (pergunta antes, a não ser com --sim)
+  liberar <slug> <chave> [--sim]      gera de novo uma tomada incerta da narração (pode cobrar outra vez; pergunta antes)
   revisar <slug> [--modelo p/id]      pede a revisão de contexto limpo do render vigente (outra sessão do pi, só de leitura)
   <ferramenta> <slug> ['<json>']      chama uma ferramenta do agente com os argumentos em JSON (--json imprime o resultado em JSON)
 
@@ -44,7 +46,7 @@ export async function principal(argv: string[], io: Io, deps: Deps = depsPadrao(
 		else
 			io.out(
 				videos
-					.map((v) => (v.legado ? `${v.slug}  legado (só leitura)` : `${v.slug}  ${v.fase}${v.esperando ? '  ESPERA VOCÊ' : ''}  gasto ${v.gasto}`))
+					.map((v) => (v.legado ? `${v.slug}  legado (só leitura)` : 'ilegivel' in v ? `${v.slug}  HISTÓRICO ILEGÍVEL: ${v.erro}` : `${v.slug}  ${v.fase}${v.esperando ? '  ESPERA VOCÊ' : ''}  gasto ${v.gasto}`))
 					.join('\n') || '(nenhum vídeo)',
 			);
 		return 0;
@@ -75,7 +77,7 @@ export async function principal(argv: string[], io: Io, deps: Deps = depsPadrao(
 			const e = carregar(slug, deps.raiz);
 			const alvo = ehLegado(e) ? undefined : pedidosPendentes(e).find((p) => p.pedido === pedido);
 			if (alvo && !flags.has('--sim')) {
-				const o = alvo.artefato ? `${alvo.artefato.caminho} (${alvo.artefato.hash.slice(0, 8)})` : alvo.custo ? `${alvo.custo.creditos} créditos (${alvo.custo.servico})` : 'sem arquivo';
+				const o = alvo.artefato ? `${alvo.artefato.caminho} (${alvo.artefato.hash.slice(0, 8)})` : alvo.custo ? textoDoCusto(alvo.custo) : 'sem arquivo';
 				if (!(await io.confirmar(`Aprovar o portão "${alvo.fase}" de ${slug}?\n  ${alvo.resumo}\n  ${o}`))) {
 					io.out('Nada foi aprovado.');
 					return 1;
@@ -83,6 +85,26 @@ export async function principal(argv: string[], io: Io, deps: Deps = depsPadrao(
 			}
 			const ev = aprovar(slug, pedido, humano(), {raiz: deps.raiz});
 			io.out(`Pedido ${pedido} aprovado (evento ${ev.seq}). O agente segue sozinho até o próximo portão.`);
+			return 0;
+		}
+
+		if (comando === 'liberar') {
+			const chave = resto[0];
+			if (!chave) {
+				io.err('Falta a chave da geração incerta (narracao_gerar a mostra quando recusa).');
+				return 2;
+			}
+			const e = carregar(slug, deps.raiz);
+			const reserva = ehLegado(e) ? undefined : e.reservas[chave];
+			if (reserva && !flags.has('--sim')) {
+				const pergunta = `A tomada ${reserva.arquivo} de ${slug} começou e não terminou: o Gemini pode já ter cobrado ${textoDoCusto(reserva.custo)}.\n  Liberar faz a próxima narracao_gerar chamar de novo, e cobrar outra vez. Liberar?`;
+				if (!(await io.confirmar(pergunta))) {
+					io.out('Nada foi liberado.');
+					return 1;
+				}
+			}
+			const ev = liberarGeracao(slug, chave, humano(), {raiz: deps.raiz});
+			io.out(`Geração ${chave} liberada (evento ${ev.seq}). A próxima narracao_gerar a gera de novo.`);
 			return 0;
 		}
 

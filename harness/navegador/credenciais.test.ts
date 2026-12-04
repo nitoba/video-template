@@ -19,7 +19,7 @@ function arquivoCom(conteudo: string): string {
 const PRODUTO = {url: 'http://localhost:4200', login: '/#/login/agro', email: 'ana@exemplo.com', senha: 'SEGREDO-123', certificadora: 'PROGRAMA DEMONSTRAÇÃO', mailpit: 'http://localhost:8025'};
 
 describe('lerCredencial', () => {
-	it('mora ao lado da chave da ElevenLabs, fora do repositório', () => {
+	it('mora ao lado da chave da Gemini API, fora do repositório', () => {
 		expect(arquivoDoProduto()).toBe(join(diretorioDaChave(), 'produto.json'));
 	});
 

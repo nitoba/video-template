@@ -1,6 +1,7 @@
 import {writeFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 import {sessaoId} from './autores';
+import {formatarDolares, textoDoCusto} from './custos';
 import type {Autor, CamadaVeto, Evento, EventoNovo, Fase} from './esquemas';
 import {reduzir, textoDoComentario, type Estado, type PortaoEstado} from './estado';
 import {defDaFase, ORDEM_DAS_FASES} from './fases';
@@ -77,7 +78,7 @@ function secaoEspera(e: Estado): string | null {
 	if (!pendentes.length) return null;
 	const linhas = pendentes.map(([fase, p]) => {
 		const hash = p.situacao === 'pendente' && p.artefato ? ` · ${p.artefato.caminho} (${p.artefato.hash.slice(0, 8)})` : '';
-		const custo = p.situacao === 'pendente' && p.custo ? ` · custo ${p.custo.creditos} créditos (${p.custo.servico})` : '';
+		const custo = p.situacao === 'pendente' && p.custo ? ` · custo ${textoDoCusto(p.custo)}` : '';
 		return `- **${ROTULO[fase]}** (pedido ${p.pedido})${hash}${custo}: \`bun run harness aprovar ${e.slug} ${p.pedido}\``;
 	});
 	return ['## Aguardando você', '', ...linhas].join('\n');
@@ -104,7 +105,7 @@ function secaoCustos(e: Estado): string {
 	return [
 		'## Custos',
 		'',
-		`- Aprovado: ${e.custos.aprovado} · gasto: ${e.custos.gasto} · gerações feitas: ${Object.keys(e.geracoes).length}`,
+		`- Aprovado: ${formatarDolares(e.custos.aprovado)} · gasto: ${formatarDolares(e.custos.gasto)} · gerações feitas: ${Object.keys(e.geracoes).length}`,
 	].join('\n');
 }
 

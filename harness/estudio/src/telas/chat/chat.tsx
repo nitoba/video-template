@@ -1,17 +1,19 @@
 // O chat com o pi (a coluna do centro da tela do vídeo): a conversa numa lista virtual colada no fim, as chamadas de
 // ferramenta, as paradas, o plano e o composer. É o lugar onde o dono passa o tempo (DESIGN.md).
-import {useMemo, useState, type ReactNode} from 'react';
+import {useEffect, useMemo, useState, type ReactNode} from 'react';
 import {cor, espaco} from '../../tema/tokens';
 import {estilo} from '../../tema/estilo';
-import {Botao, Caixa, Coluna, EstadoVazio} from '../../componentes/base';
+import {Botao, Caixa, Coluna, EstadoVazio, type ItemDeMenu} from '../../componentes/base';
 import {ChamadaDeFerramenta, GrupoDeFerramentas} from '../../componentes/chat/chamada-ferramenta';
-import {Composer, type ItemDoMenuDoComposer} from '../../componentes/chat/composer';
+import {itensDeArquivos} from '../../componentes/chat/arquivos-do-menu';
+import {Composer} from '../../componentes/chat/composer';
 import {Mensagem} from '../../componentes/chat/mensagem';
 import {ListaVirtual} from '../../componentes/moldura/pecas';
-import {COMANDOS} from '../../dados/chat';
 import type {Comandos} from '../../estado/comandos';
+import {itensDoMenuDeComandos, rotearTexto, type ContextoDoComando} from '../../estado/comandos-do-composer';
 import {chamadaRodando, contextoDoComposer, metaDaSessao, paradasAntesDe, paradasPendentesDe, sessaoAtivaDe, sessoesDePapelTrabalhando, textoDaMeta} from '../../estado/derivados';
 import {formatarDuracao, formatarHora, milhar, nomeDoModelo} from '../../estado/formatos';
+import {mesmaCondicao, opcaoPadraoDeMeta, opcoesDeMeta} from '../../estado/metas';
 import {MODELOS_DO_ESTUDIO} from '../../estado/modelos';
 import type {Bloco, Chamada, ParadaRegistro, VideoNoModelo} from '../../estado/modelo';
 import type {Modelo} from '../../estado/tipos-do-core';
@@ -41,6 +43,8 @@ export function Chat({slug, video, comandos, dispatchUi, rascunhoInicial = ''}: 
 	const amb = useAmbiente();
 	const [largura, setLargura] = useState(772);
 	const [rascunho, setRascunho] = useState(rascunhoInicial);
+	/** Por que o último comando digitado não fez nada; some quando o texto muda. */
+	const [aviso, setAviso] = useState<string>();
 	const sessao = sessaoAtivaDe(video);
 	const pendentes = paradasPendentesDe(video);
 	const meta = metaDaSessao(video);
@@ -49,25 +53,52 @@ export function Chat({slug, video, comandos, dispatchUi, rascunhoInicial = ''}: 
 	const carregando = !video || video.carga === 'carregando';
 	const m = margem(largura);
 
+	// Os arquivos do "@" vêm da ponte: ao abrir o vídeo, e de novo quando a pessoa digita o "@" (o pi pode ter criado arquivos desde então).
+	const pronto = video?.carga === 'pronto';
+	useEffect(() => {
+		if (pronto) comandos.listarArquivos(slug);
+	}, [slug, pronto]);
+
 	const linhas = useMemo(() => (video && video.carga === 'pronto' ? linhasDoChat({video, slug, comandos, dispatchUi, agora, animar: amb.midia === 'vivo'}) : []), [video, slug, comandos, dispatchUi, agora, amb.midia]);
 	const vazio = !carregando && !legado && video?.carga === 'pronto' && linhas.length === 0;
 
+	const contextoDaMeta = {estado: video?.estado, temSessao: Boolean(sessao?.viva)};
+	const contextoDoComando: ContextoDoComando = {
+		slug,
+		fase: video?.estado?.fase,
+		pedidoPendente: pendentes[0]?.pedido,
+		meta: opcaoPadraoDeMeta(contextoDaMeta),
+		comandos,
+		mostrarEstado: () => {
+			dispatchUi({tipo: 'fechar_item'});
+			dispatchUi({tipo: 'aba', aba: 'video'});
+		},
+	};
+	/** Roda o que o texto pede, se for comando. Um comando que não vale agora fica no campo, à vista, com o motivo embaixo. */
+	const rotear = (t: string, aoSerTexto: () => void) => {
+		const roteado = rotearTexto(t, contextoDoComando);
+		if (roteado.tipo === 'texto') aoSerTexto();
+		if (roteado.tipo === 'recusado') return setAviso(roteado.motivo);
+		setRascunho('');
+		setAviso(undefined);
+	};
 	const enviar = (texto: string) => {
 		const t = texto.trim();
-		if (t === '/aprovar' && pendentes[0]) comandos.aprovar(slug, pendentes[0].pedido);
-		else if (t === '/revisar') comandos.pedirRevisao(slug);
-		else comandos.enviar(slug, t, 'agora');
-		setRascunho('');
+		rotear(t, () => comandos.enviar(slug, t, 'agora'));
 	};
+	const metas: ItemDeMenu[] = opcoesDeMeta(contextoDaMeta).map((o) => ({
+		id: o.id,
+		rotulo: o.rotulo,
+		detalhe: o.detalhe,
+		desabilitado: o.condicao === undefined,
+		icone: meta && o.condicao && mesmaCondicao(o.condicao, meta) ? 'check' : 'circle', // o ✓ marca a meta em vigor; o círculo mantém o texto alinhado
+		onSelecionar: () => o.condicao && comandos.definirMeta(slug, o.condicao),
+	}));
 
 	const papeis = video ? sessoesDePapelTrabalhando(video) : [];
 	const plano = sessao?.plano && (sessao.turno || sessao.plano.some((p) => !p.feito)) ? sessao.plano : undefined;
 	const modeloAtual = sessao ? nomeDoModelo(sessao.modelo) : MODELOS_DO_CHAT[0]!.nome;
-	const tratamento = video?.itens.find((i) => i.tipoItem === 'tratamento')?.artefatos[0]?.caminho;
-	const arquivos: ItemDoMenuDoComposer[] = [
-		...(tratamento ? [{id: 'tratamento', icone: 'file-text', rotulo: tratamento.split('/').at(-1)!, detalhe: tratamento.split('/').slice(0, -1).join('/')}] : []),
-		{id: 'timeline', icone: 'file-json', rotulo: 'timeline.json', detalhe: `src/videos/${slug}`},
-	];
+	const arquivos = useMemo(() => itensDeArquivos(video?.arquivos ?? []), [video?.arquivos]);
 
 	return (
 		<Coluna e={{flexGrow: 1, flexShrink: 1, minWidth: 0, height: '100%'}} nome="Chat" testId="chat">
@@ -103,12 +134,14 @@ export function Chat({slug, video, comandos, dispatchUi, rascunhoInicial = ''}: 
 				{meta && <ChipDeMeta texto={textoDaMeta(meta)} onCancelar={() => comandos.cancelarMeta(slug)} />}
 				<Composer
 					valor={rascunho}
-					onMudar={setRascunho}
-					onEnviar={enviar}
-					onEnfileirar={(t) => {
-						comandos.enviar(slug, t, 'depois');
-						setRascunho('');
+					onMudar={(t) => {
+						setRascunho(t);
+						setAviso(undefined);
+						if (/(^|\s)@$/.test(t)) comandos.listarArquivos(slug);
 					}}
+					onEnviar={enviar}
+					// Com o pi trabalhando, só a conversa espera na fila; um comando fala com a ponte e roda já.
+					onEnfileirar={(t) => rotear(t.trim(), () => comandos.enviar(slug, t, 'depois'))}
 					onParar={() => comandos.parar(slug)}
 					modelo={modeloAtual}
 					modelos={MODELOS_DO_CHAT.map((x) => x.nome)}
@@ -122,7 +155,9 @@ export function Chat({slug, video, comandos, dispatchUi, rascunhoInicial = ''}: 
 					fila={sessao?.fila[0]}
 					onRemoverDaFila={() => comandos.removerDaFila(slug)}
 					desabilitado={legado ? 'Vídeo legado: só leitura. Crie um vídeo novo para trabalhar com o pi.' : undefined}
-					comandos={COMANDOS as unknown as readonly ItemDoMenuDoComposer[]}
+					comandos={itensDoMenuDeComandos(contextoDoComando)}
+					metas={metas}
+					aviso={aviso}
 					arquivos={arquivos}
 					testId="composer"
 				/>
@@ -220,7 +255,7 @@ export function linhasDoChat(c: Contexto): LinhaDeChat[] {
 	linhas.push(...paradasAqui(blocos.length));
 	linhas.push(...video.paradas.filter(pendente).map(noDaParada));
 	for (const v of video.vetos.filter((x) => x.camada === 'auditoria' && !x.dispensado)) {
-		linhas.push({chave: `veto-${v.veto}`, no: <AvisoDeVeto veto={v} onDesfazer={() => comandos.desfazerVeto(slug, v.veto)} onManter={() => comandos.dispensarVeto(slug, v.veto)} />});
+		linhas.push({chave: `veto-${v.veto}`, no: <AvisoDeVeto veto={v} onDesfazer={() => void comandos.desfazerVeto(slug, v.veto)} onManter={() => void comandos.dispensarVeto(slug, v.veto)} />});
 	}
 	if (sessao?.paradaPorVoce) linhas.push({chave: 'parado-por-voce', no: <ParadoPorVoce em={sessao.paradaPorVoce.em} onContinuar={() => comandos.continuar(slug)} />});
 	if (sessao?.turno && !chamadaRodando(sessao)) {

@@ -2,7 +2,7 @@ import {spawn} from 'node:child_process';
 import type {Executor} from '../../../core';
 import {ambienteDoPi} from './sessao-acp';
 
-/** O executor dos papéis (`pi -p`): como o `executorReal` do core, mas o ambiente do filho nasce sem a chave da ElevenLabs. */
+/** O executor dos papéis (`pi -p`): como o `executorReal` do core, mas o ambiente do filho nasce sem a chave da Gemini API. */
 export const executorDoPi: Executor = (comando, args, {cwd, sinal, aoEscrever, env}) =>
 	new Promise((resolver, rejeitar) => {
 		const filho = spawn(comando, args, {cwd, signal: sinal, stdio: ['ignore', 'pipe', 'pipe'], env: ambienteDoPi(process.env, env)});

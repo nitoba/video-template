@@ -5,7 +5,8 @@ import {isAbsolute, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {lerAprovado} from '../../../core/artefatos';
 import type {Abreviacao} from '../dados/moldura';
-import type {MarcaDoVideo} from '../componentes/midia/tipos';
+import {interpretar, Timeline} from '../../../core/esquemas';
+import type {DadosDoVideo, MarcaDoVideo} from '../componentes/midia/tipos';
 
 /** A raiz do repositório do template (onde ficam `src/videos/` e `out/`). */
 export const RAIZ_DO_REPOSITORIO = fileURLToPath(new URL('../../../../', import.meta.url));
@@ -20,6 +21,8 @@ export interface Arquivos {
 	/** Uma miniatura do quadro `quadro` do render (o feed e os achados). */
 	quadro(slug: string, quadro: number): string | undefined;
 	marcas(slug: string): MarcaDoVideo[];
+	/** O fps e o total de quadros do vídeo, da `timeline.json` dele (a mesma conta do `conferir`); `undefined` sem timeline legível. */
+	dadosDoVideo(slug: string): DadosDoVideo | undefined;
 	abreviacoes(item: string): Abreviacao[];
 	/** O texto que o arquivo tinha quando o hash era `hash` (para a diferença de uma aprovação vencida); o Estúdio só o tem se a ponte souber. */
 	antes(caminho: string, hash: string): string | undefined;
@@ -40,11 +43,34 @@ export function arquivosDoDisco(raiz: string = RAIZ_DO_REPOSITORIO): Arquivos {
 		imagem: (c) => (EXTENSAO_DE_IMAGEM.test(c) && existsSync(absoluto(raiz, c)) ? absoluto(raiz, c) : undefined),
 		video: (c) => (/\.mp4$/i.test(c) && existsSync(absoluto(raiz, c)) ? absoluto(raiz, c) : undefined),
 		quadro: () => undefined,
-		marcas: () => [],
+		marcas: (slug) => marcasDaTimeline(raiz, slug),
+		dadosDoVideo: (slug) => dadosDaTimeline(raiz, slug),
 		abreviacoes: () => [],
 		antes: (caminho, hash) => antesDoAprovado(raiz, caminho, hash),
 		idsDeMarca: () => marcasDoTemplate(raiz),
 	};
+}
+
+/** A timeline do vídeo, ou `undefined` se não existe ou não passa no esquema (o player segue sem marcos nem duração). */
+function timelineLegivel(raiz: string, slug: string) {
+	try {
+		const arquivo = join(raiz, 'src', 'videos', slug, 'timeline.json');
+		return existsSync(arquivo) ? interpretar(Timeline, JSON.parse(readFileSync(arquivo, 'utf8')), `${slug}/timeline.json`) : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+/** Os marcos da timeline, em segundos: o tempo do marco é em batidas, `quadro = marco * beat`. */
+function marcasDaTimeline(raiz: string, slug: string): MarcaDoVideo[] {
+	const t = timelineLegivel(raiz, slug);
+	return Object.entries(t?.marks ?? {}).map(([id, batida]) => ({id, rotulo: id, tempo: (batida * t!.beat) / t!.fps}));
+}
+
+function dadosDaTimeline(raiz: string, slug: string): DadosDoVideo | undefined {
+	const t = timelineLegivel(raiz, slug);
+	const quadros = (t?.scenes ?? []).reduce((soma, c) => soma + c.duration, 0);
+	return t && quadros > 0 ? {fps: t.fps, quadros} : undefined;
 }
 
 /** O que a aprovação viu: o core guarda uma cópia por hash em `src/videos/<slug>/.aprovados/`. O vídeo vem do caminho; sem ele, procura em todos. */
@@ -89,4 +115,4 @@ export function arquivosComExemplos(base: Arquivos, virtuais: Partial<Arquivos> 
 }
 
 /** Sem nada: nenhum arquivo existe. A galeria de estados de erro usa. */
-export const semArquivos: Arquivos = {existe: () => false, texto: () => undefined, imagem: () => undefined, video: () => undefined, quadro: () => undefined, marcas: () => [], abreviacoes: () => [], antes: () => undefined};
+export const semArquivos: Arquivos = {existe: () => false, texto: () => undefined, imagem: () => undefined, video: () => undefined, quadro: () => undefined, marcas: () => [], dadosDoVideo: () => undefined, abreviacoes: () => [], antes: () => undefined};

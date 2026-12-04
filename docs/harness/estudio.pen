@@ -3854,7 +3854,7 @@
               "fill": "$text",
               "textGrowth": "fixed-width",
               "width": 1300,
-              "content": "· Datas 26/11, horas 14h30, tempos de vídeo 4,2 s, quadros \"quadro 126\", créditos inteiros (1.240 créditos).",
+              "content": "· Datas 26/11, horas 14h30, tempos de vídeo 4,2 s, quadros \"quadro 126\", dólares com vírgula (US$ 0,43).",
               "lineHeight": 1.55,
               "fontFamily": "$font-ui",
               "fontSize": 15,
@@ -9454,7 +9454,7 @@
                             {
                               "type": "frame",
                               "id": "Rw8wd",
-                              "name": "Medida créditos",
+                              "name": "Medida custo",
                               "layout": "vertical",
                               "gap": 2,
                               "children": [
@@ -9463,7 +9463,7 @@
                                   "id": "lIfeQ",
                                   "name": "Rótulo",
                                   "fill": "$text-muted",
-                                  "content": "créditos",
+                                  "content": "custo estimado",
                                   "fontFamily": "$font-ui",
                                   "fontSize": 12,
                                   "fontWeight": "normal"
@@ -9473,7 +9473,7 @@
                                   "id": "T3MXbM",
                                   "name": "Valor",
                                   "fill": "$text",
-                                  "content": "1.240",
+                                  "content": "US$ 0,43",
                                   "fontFamily": "$font-display",
                                   "fontSize": 18,
                                   "fontWeight": "600"
@@ -9492,7 +9492,7 @@
                             {
                               "type": "frame",
                               "id": "TJDBG",
-                              "name": "Botão Aprovar 1.240 créditos",
+                              "name": "Botão Aprovar US$ 0,43",
                               "height": 34,
                               "fill": "$primary",
                               "cornerRadius": 6,
@@ -9518,7 +9518,7 @@
                                   "id": "cDnqR",
                                   "name": "Rótulo",
                                   "fill": "$on-primary",
-                                  "content": "Aprovar 1.240 créditos",
+                                  "content": "Aprovar US$ 0,43",
                                   "fontFamily": "$font-ui",
                                   "fontSize": 14,
                                   "fontWeight": "500"
@@ -13728,7 +13728,7 @@
                       "fill": "$text-placeholder",
                       "textGrowth": "fixed-width",
                       "width": "fill_container",
-                      "content": "Voz: 3.720 créditos gastos",
+                      "content": "Voz: US$ 1,12 gastos",
                       "fontFamily": "$font-ui",
                       "fontSize": 12,
                       "fontWeight": "normal"
@@ -14421,7 +14421,7 @@
                               "id": "N1a8cd",
                               "name": "Valor",
                               "fill": "$text-muted",
-                              "content": "1.240 créditos gastos",
+                              "content": "US$ 0,43 gastos",
                               "fontFamily": "$font-mono",
                               "fontSize": 12,
                               "fontWeight": "normal"
@@ -15020,7 +15020,7 @@
                               "id": "GYOND",
                               "name": "Valor",
                               "fill": "$text-muted",
-                              "content": "1.240 créditos gastos",
+                              "content": "US$ 0,43 gastos",
                               "fontFamily": "$font-mono",
                               "fontSize": 12,
                               "fontWeight": "normal"
@@ -15649,7 +15649,7 @@
                               "id": "iQ8k6",
                               "name": "Valor",
                               "fill": "$text-muted",
-                              "content": "1.240 créditos gastos",
+                              "content": "US$ 0,43 gastos",
                               "fontFamily": "$font-mono",
                               "fontSize": 12,
                               "fontWeight": "normal"
@@ -16278,7 +16278,7 @@
                               "id": "EQ1FL",
                               "name": "Valor",
                               "fill": "$text-muted",
-                              "content": "1.240 créditos gastos",
+                              "content": "US$ 0,43 gastos",
                               "fontFamily": "$font-mono",
                               "fontSize": 12,
                               "fontWeight": "normal"
@@ -22833,7 +22833,7 @@
                   "fill": "$text-placeholder",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
-                  "content": "Voz: 3.720 créditos gastos",
+                  "content": "Voz: US$ 1,12 gastos",
                   "fontFamily": "$font-ui",
                   "fontSize": 12,
                   "fontWeight": "normal"
@@ -23010,7 +23010,7 @@
                           "id": "l7Ub8",
                           "name": "Valor",
                           "fill": "$text-muted",
-                          "content": "1.240 créditos gastos",
+                          "content": "US$ 0,43 gastos",
                           "fontFamily": "$font-mono",
                           "fontSize": 12,
                           "fontWeight": "normal"
@@ -25865,7 +25865,7 @@
                   "fill": "$text-placeholder",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
-                  "content": "Voz: 3.720 créditos gastos",
+                  "content": "Voz: US$ 1,12 gastos",
                   "fontFamily": "$font-ui",
                   "fontSize": 12,
                   "fontWeight": "normal"
@@ -26744,7 +26744,7 @@
                   "fill": "$text-placeholder",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
-                  "content": "Voz: 3.720 créditos gastos",
+                  "content": "Voz: US$ 1,12 gastos",
                   "fontFamily": "$font-ui",
                   "fontSize": 12,
                   "fontWeight": "normal"
@@ -26921,7 +26921,7 @@
                           "id": "SKgyr",
                           "name": "Valor",
                           "fill": "$text-muted",
-                          "content": "1.240 créditos gastos",
+                          "content": "US$ 0,43 gastos",
                           "fontFamily": "$font-mono",
                           "fontSize": 12,
                           "fontWeight": "normal"
@@ -29089,7 +29089,7 @@
                   "fill": "$text-placeholder",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
-                  "content": "Voz: 3.720 créditos gastos",
+                  "content": "Voz: US$ 1,12 gastos",
                   "fontFamily": "$font-ui",
                   "fontSize": 12,
                   "fontWeight": "normal"
@@ -30089,7 +30089,7 @@
                   "fill": "$text-placeholder",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
-                  "content": "Voz: 3.720 créditos gastos",
+                  "content": "Voz: US$ 1,12 gastos",
                   "fontFamily": "$font-ui",
                   "fontSize": 12,
                   "fontWeight": "normal"
@@ -33277,7 +33277,7 @@
                       "id": "zLTXI",
                       "name": "Valor",
                       "fill": "$text-muted",
-                      "content": "0 créditos · sem limite",
+                      "content": "US$ 0 · sem limite",
                       "fontFamily": "$font-mono",
                       "fontSize": 12,
                       "fontWeight": "normal"
@@ -35210,7 +35210,7 @@
                   "fill": "$text-placeholder",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
-                  "content": "Voz: 3.720 créditos gastos",
+                  "content": "Voz: US$ 1,12 gastos",
                   "fontFamily": "$font-ui",
                   "fontSize": 12,
                   "fontWeight": "normal"
@@ -35387,7 +35387,7 @@
                           "id": "DIQxC",
                           "name": "Valor",
                           "fill": "$text-muted",
-                          "content": "1.240 créditos gastos",
+                          "content": "US$ 0,43 gastos",
                           "fontFamily": "$font-mono",
                           "fontSize": 12,
                           "fontWeight": "normal"
@@ -39456,7 +39456,7 @@
                   "fill": "$text-placeholder",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
-                  "content": "Voz: 3.720 créditos gastos",
+                  "content": "Voz: US$ 1,12 gastos",
                   "fontFamily": "$font-ui",
                   "fontSize": 12,
                   "fontWeight": "normal"
@@ -39633,7 +39633,7 @@
                           "id": "fjSLG",
                           "name": "Valor",
                           "fill": "$text-muted",
-                          "content": "1.240 créditos gastos",
+                          "content": "US$ 0,43 gastos",
                           "fontFamily": "$font-mono",
                           "fontSize": 12,
                           "fontWeight": "normal"
@@ -45034,7 +45034,7 @@
                   "fill": "$text-placeholder",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
-                  "content": "Voz: 3.720 créditos gastos",
+                  "content": "Voz: US$ 1,12 gastos",
                   "fontFamily": "$font-ui",
                   "fontSize": 12,
                   "fontWeight": "normal"
@@ -45211,7 +45211,7 @@
                           "id": "Z0AXo",
                           "name": "Valor",
                           "fill": "$text-muted",
-                          "content": "1.240 créditos gastos",
+                          "content": "US$ 0,43 gastos",
                           "fontFamily": "$font-mono",
                           "fontSize": 12,
                           "fontWeight": "normal"
@@ -54598,7 +54598,7 @@
                   "fill": "$text-placeholder",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
-                  "content": "Voz: 3.720 créditos gastos",
+                  "content": "Voz: US$ 1,12 gastos",
                   "fontFamily": "$font-ui",
                   "fontSize": 12,
                   "fontWeight": "normal"
@@ -54775,7 +54775,7 @@
                           "id": "kNBw4",
                           "name": "Valor",
                           "fill": "$text-muted",
-                          "content": "1.240 créditos gastos",
+                          "content": "US$ 0,43 gastos",
                           "fontFamily": "$font-mono",
                           "fontSize": 12,
                           "fontWeight": "normal"
@@ -60372,7 +60372,7 @@
                   "fill": "$text-placeholder",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
-                  "content": "Voz: 3.720 créditos gastos",
+                  "content": "Voz: US$ 1,12 gastos",
                   "fontFamily": "$font-ui",
                   "fontSize": 12,
                   "fontWeight": "normal"
@@ -60549,7 +60549,7 @@
                           "id": "wLeib",
                           "name": "Valor",
                           "fill": "$text-muted",
-                          "content": "1.240 créditos gastos",
+                          "content": "US$ 0,43 gastos",
                           "fontFamily": "$font-mono",
                           "fontSize": 12,
                           "fontWeight": "normal"
@@ -64932,7 +64932,7 @@
                   "fill": "$text-placeholder",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
-                  "content": "Voz: 3.720 créditos gastos",
+                  "content": "Voz: US$ 1,12 gastos",
                   "fontFamily": "$font-ui",
                   "fontSize": 12,
                   "fontWeight": "normal"
@@ -65109,7 +65109,7 @@
                           "id": "M0QYU",
                           "name": "Valor",
                           "fill": "$text-muted",
-                          "content": "1.240 créditos gastos",
+                          "content": "US$ 0,43 gastos",
                           "fontFamily": "$font-mono",
                           "fontSize": 12,
                           "fontWeight": "normal"
@@ -68873,7 +68873,7 @@
                     {
                       "type": "frame",
                       "id": "J38tE",
-                      "name": "Linha Chave da ElevenLabs",
+                      "name": "Linha Chave da Gemini API",
                       "width": "fill_container",
                       "cornerRadius": 8,
                       "stroke": "$border",
@@ -68898,7 +68898,7 @@
                               "id": "HRZvJ",
                               "name": "Nome",
                               "fill": "$text",
-                              "content": "Chave da ElevenLabs",
+                              "content": "Chave da Gemini API",
                               "fontFamily": "$font-ui",
                               "fontSize": 14,
                               "fontWeight": "500"
@@ -68910,7 +68910,7 @@
                               "fill": "$text-placeholder",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "Guardada em ~/.config/video-harness/elevenlabs.key · último teste ok às 13h10",
+                              "content": "Guardada em ~/.config/video-harness/gemini.key · último teste ok às 13h10",
                               "lineHeight": 1.4,
                               "fontFamily": "$font-ui",
                               "fontSize": 12,
@@ -69014,7 +69014,7 @@
                               "fill": "$text-placeholder",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "fqxJm1hoJoe9YcGuwtGY · eleven_v4 · duas tomadas (da skill de narração)",
+                              "content": "gemini-3.8-flash-tts · vozes pt-br-training-12 e pt-br-podcaster-7 · duas tomadas (da skill de narração)",
                               "lineHeight": 1.4,
                               "fontFamily": "$font-ui",
                               "fontSize": 12,
@@ -70003,7 +70003,7 @@
                     {
                       "type": "frame",
                       "id": "yNmmT",
-                      "name": "Linha Chave da ElevenLabs",
+                      "name": "Linha Chave da Gemini API",
                       "width": "fill_container",
                       "cornerRadius": 8,
                       "stroke": "$border",
@@ -70028,7 +70028,7 @@
                               "id": "NApCE",
                               "name": "Nome",
                               "fill": "$text",
-                              "content": "Chave da ElevenLabs",
+                              "content": "Chave da Gemini API",
                               "fontFamily": "$font-ui",
                               "fontSize": 14,
                               "fontWeight": "500"
@@ -70040,7 +70040,7 @@
                               "fill": "$danger-text",
                               "textGrowth": "fixed-width",
                               "width": "fill_container",
-                              "content": "O teste falhou às 15h20: a ElevenLabs respondeu 401 (chave inválida ou revogada). A narração não roda até trocar.",
+                              "content": "O teste falhou às 15h20: a Gemini API respondeu 400 (chave inválida ou revogada). A narração não roda até trocar.",
                               "lineHeight": 1.4,
                               "fontFamily": "$font-ui",
                               "fontSize": 12,

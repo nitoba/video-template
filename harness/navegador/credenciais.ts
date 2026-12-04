@@ -4,7 +4,7 @@
  *   {"produtos": {"agrotrace": {"url": "http://localhost:4200", "login": "/#/login/agro", "email": "...", "senha": "...",
  *                                "certificadora": "PROGRAMA DEMONSTRAÇÃO", "mailpit": "http://localhost:8025"}}}
  *
- * O arquivo mora fora do repositório, como a chave da ElevenLabs, e o agente não o lê: `podeLer` e `podeRodar` (core/regras.ts)
+ * O arquivo mora fora do repositório, como a chave da Gemini API, e o agente não o lê: `podeLer` e `podeRodar` (core/regras.ts)
  * recusam o caminho. Só este módulo o abre, dentro do processo do navegador, e nada daqui volta ao agente: os erros são frases
  * fixas, nunca o conteúdo do arquivo nem a mensagem do `JSON.parse` (que cita um trecho do texto lido).
  */

@@ -35,7 +35,7 @@ export interface ProcessoAcp {
 
 export type PedidoDeAdaptador = {
 	cwd: string;
-	/** O ambiente do processo do adaptador (o pi herda dele): já sem a chave da ElevenLabs. */
+	/** O ambiente do processo do adaptador (o pi herda dele): já sem a chave da Gemini API. */
 	env: Record<string, string>;
 	modelo?: Modelo;
 	/** O raciocínio da sessão (`thought_level` do pi-acp): baixo, médio ou alto. Se o modelo não o tem, a sessão fica como o pi a deixou. */
@@ -58,9 +58,9 @@ export class ErroDoAdaptador extends Error {
 // O ambiente
 
 /** Variáveis que carregam credencial de serviço pago do Estúdio e não podem chegar ao pi. */
-const SEGREDO_DO_ESTUDIO = /eleven|^XI_/i;
+const SEGREDO_DO_ESTUDIO = /gemini|^GOOGLE_API_KEY$/i;
 
-/** O ambiente do pi: o do Estúdio sem a chave da ElevenLabs (a geração de voz roda no Estúdio, nunca no processo do agente). */
+/** O ambiente do pi: o do Estúdio sem a chave da Gemini API (a geração de voz roda no Estúdio, nunca no processo do agente). */
 export function ambienteDoPi(base: Record<string, string | undefined>, extras: Record<string, string> = {}): Record<string, string> {
 	const env: Record<string, string> = {};
 	for (const [nome, valor] of Object.entries(base)) if (valor !== undefined && !SEGREDO_DO_ESTUDIO.test(nome)) env[nome] = valor;

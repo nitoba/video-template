@@ -30,7 +30,7 @@ export type CartaoDeParadaProps = TipoDeParada & {
   fase: string;
   titulo: string;
   descricao?: string;
-  /** O botão principal, com verbo: "Aprovar tratamento", "Aprovar 1.240 créditos". */
+  /** O botão principal, com verbo: "Aprovar tratamento", "Aprovar US$ 0,43". */
   rotuloAprovar: string;
   /** Controlado: sem isso o cartão guarda o estado e começa em `pendente`. */
   estado?: EstadoDoCartaoDeParada;

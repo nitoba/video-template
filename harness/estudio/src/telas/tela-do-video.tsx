@@ -7,7 +7,7 @@ import {CabecalhoDoVideo, LateralDeVideos} from '../componentes/moldura';
 import {estilo} from '../tema/estilo';
 import {cor} from '../tema/tokens';
 import type {Comandos} from '../estado/comandos';
-import {cabecalhoDoVideo, creditosDaVozNoTotal, resumosDasFases, videosDaLateral} from '../estado/derivados';
+import {cabecalhoDoVideo, gastoDaVozNoTotal, resumosDasFases, videosDaLateral} from '../estado/derivados';
 import type {ModeloDeTela} from '../estado/modelo';
 import {Chat} from './chat/chat';
 import {useAgora, useAmbiente} from './contexto';
@@ -17,8 +17,12 @@ import type {AcaoUi, Ui} from './ui';
 /** Um problema do app inteiro (sem conexão, o pi caiu, vídeo aberto em outro processo): vai numa faixa no topo. */
 export interface FaixaDoApp {
 	tom: TomDaFaixa;
+	/** Em negrito, antes do texto ("Não deu para aprovar"). */
+	titulo?: string;
 	texto: string;
 	acao?: {rotulo: string; onClick: () => void};
+	/** Mostra o X para dispensar. */
+	onFechar?: () => void;
 }
 
 export interface TelaDoVideoProps {
@@ -43,7 +47,7 @@ export function TelaDoVideo({modelo, ui, dispatchUi, comandos, faixa, rascunhoIn
 
 	return (
 		<div testId="tela-do-video" onLayout={(e) => setLarguraDaTela(e.width ?? 1440)} style={estilo({display: 'flex', flexDirection: 'column', flexGrow: 1, minHeight: 0, width: '100%', height: '100%'}, 'TelaDoVideo')}>
-			{faixa && <Faixa tom={faixa.tom} acao={faixa.acao}>{faixa.texto}</Faixa>}
+			{faixa && <Faixa tom={faixa.tom} titulo={faixa.titulo} acao={faixa.acao} onFechar={faixa.onFechar}>{faixa.texto}</Faixa>}
 			<Linha e={{flexGrow: 1, minHeight: 0}} nome="TelaDoVideo.corpo">
 				<LateralDeVideos
 					videos={videos}
@@ -53,7 +57,7 @@ export function TelaDoVideo({modelo, ui, dispatchUi, comandos, faixa, rascunhoIn
 					onSelecionar={(s) => dispatchUi({tipo: 'abrir_video', slug: s})}
 					onNovoVideo={() => dispatchUi({tipo: 'dialogo', dialogo: {tipo: 'novo'}})}
 					onConfiguracoes={() => dispatchUi({tipo: 'dialogo', dialogo: {tipo: 'configuracoes', secao: 'modelos'}})}
-					creditosDaVoz={creditosDaVozNoTotal(modelo)}
+					gastoDaVoz={gastoDaVozNoTotal(modelo)}
 				/>
 				<Coluna e={{flexGrow: 1, flexShrink: 1, minWidth: 0, height: '100%', backgroundColor: cor.ground}} nome="TelaDoVideo.area">
 					{modelo.videos === null ? null : videos.length === 0 ? (

@@ -7,7 +7,7 @@
  *   (os comandos de extensão do pi, `/aprovar` e companhia, nunca fecham o turno pelo ACP);
  * - a auditoria roda no fim de cada turno (snapshot antes, `mudancasEntre` + `auditar` depois) e só avisa; desfazer é uma ação
  *   que a tela pede depois de perguntar ao humano;
- * - o pi nasce sem a chave da ElevenLabs no ambiente;
+ * - o pi nasce sem a chave da Gemini API no ambiente;
  * - uma meta manda "segue" no fim do turno, mas nunca atravessa um portão; ao acabar (cancelada, cumprida, desistida) grava `meta_encerrada`;
  * - as sessões novas nascem com o modelo e o raciocínio de `estudio.json`; trocar a pasta do template fecha as sessões vivas e reabre
  *   tudo (vigias, adaptador, Chrome dos quadros) na raiz nova.
@@ -24,6 +24,7 @@ import {
 	humano,
 	ler,
 	listarVideos,
+	pedidosPendentes,
 	novo,
 	registrar,
 	registrarVeto,
@@ -57,14 +58,16 @@ import {
 	versaoDoPi,
 } from './configuracao';
 import {MODELO_DO_PAPEL, MODELO_PADRAO_DO_PI, type Acao, type ConfiguracoesDoEstudio, type EventoAgente, type Mensagem, type Ponte, type Resposta, type ResumoNaLista} from './contrato';
+import {arquivosDoVideo} from './arquivos-do-video';
 import {executorDoPi} from './executor-do-pi';
 import {Fila} from './fila';
-import {decidirMeta, type Meta} from './meta';
+import {condicaoVale, decidirMeta, type Meta} from './meta';
 import {Normalizador, type AtualizacaoAcp} from './normalizar';
 import {exporNavegadorDoEstudio, type NavegadorExposto} from './servidor-do-navegador';
 import {adaptadorReal, ambienteDoPi, type CriarAdaptador, type ProcessoAcp} from './sessao-acp';
 import {executarSessaoDePapel} from './sessao-de-papel';
-import {abrirTurno, fecharTurno, restaurar, type Restauro, type TurnoAberto} from './turno-auditado';
+import {esquecerDesfazer, guardarDesfazer, lerDesfazer, mudouDesdeOTurno, vetosDesfaziveis} from './desfazer-guardado';
+import {abrirTurno, fecharTurno, restaurar, type TurnoAberto} from './turno-auditado';
 import {criarVigia, type Vigia} from './vigia';
 
 /** O modelo de uma sessão quando `estudio.json` não diz outro (decisão de 26/11/2026). */
@@ -80,7 +83,7 @@ export type OpcoesDaPonte = {
 	criarAdaptador?: CriarAdaptador;
 	/** Manda sobre o modelo de `estudio.json` (testes, e quem embute a ponte). Sem ele, as sessões novas nascem com o modelo gravado. */
 	modeloPadrao?: Modelo;
-	/** O ambiente do Estúdio. O do pi nasce dele, sem a chave da ElevenLabs. */
+	/** O ambiente do Estúdio. O do pi nasce dele, sem a chave da Gemini API. */
 	env?: Record<string, string | undefined>;
 	/** Variáveis a mais para o pi-acp padrão (o diretório de agente do pi, nos testes). */
 	extrasDoPi?: Record<string, string>;
@@ -92,7 +95,7 @@ export type OpcoesDaPonte = {
 	intervaloDaVigiaMs?: number;
 	/** Como o navegador da aba Produto chega ao pi (`HARNESS_NAVEGADOR`). O padrão sobe o servidor local na primeira sessão. */
 	expor?: () => Promise<NavegadorExposto>;
-	/** Onde ficam `estudio.json` e `elevenlabs.key` (o padrão é `~/.config/video-harness`) e o diretório de agente do pi (o padrão é `~/.pi/agent`). */
+	/** Onde ficam `estudio.json` e `gemini.key` (o padrão é `~/.config/video-harness`) e o diretório de agente do pi (o padrão é `~/.pi/agent`). */
 	pastas?: {configuracao?: string; pi?: string};
 	/**
 	 * Quem diz qual JSX desenhou o ponto de um comentário (`elemento_no_ponto`). O padrão é o Chrome do Remotion quando a raiz é um projeto
@@ -195,8 +198,6 @@ class PonteReal implements Ponte {
 	private readonly papeis = new Map<string, DePapel>();
 	/** As aprovações que a ponte gravou: a auditoria do turno não as trata como suspeitas. */
 	private readonly aprovadasAqui = new Set<string>();
-	/** Como desfazer o que a auditoria apontou, por `slug` + motivo do veto. Só vive até o Estúdio fechar. */
-	private readonly restauros = new Map<string, Restauro>();
 	private contadorDePapel = 0;
 	private fechado = false;
 
@@ -276,7 +277,7 @@ class PonteReal implements Ponte {
 			case 'assinar':
 				return this.assinarVideo(a.slug, a.desde);
 			case 'video_novo':
-				return this.videoNovo(a.pedido, a.titulo, a.modelo, a.marca);
+				return this.videoNovo(a);
 			case 'sessao_nova':
 				return a.papel ? this.sessaoDePapel(a.slug, a.papel, a.modelo) : this.sessaoNova(a.slug, a.modelo);
 			case 'trocar_modelo':
@@ -284,7 +285,7 @@ class PonteReal implements Ponte {
 			case 'mensagem':
 				return this.mensagem(a.sessao, a.texto, a.quando, a.eco);
 			case 'comentar':
-				return this.comentar(a.item, a.texto, a.alvo, a.slug);
+				return this.comentar(a);
 			case 'aprovar':
 				return this.aprovarPortao(a.slug, a.pedido);
 			case 'pedir_mudanca':
@@ -294,7 +295,10 @@ class PonteReal implements Ponte {
 			case 'parar':
 				return this.parar(a.sessao);
 			case 'desfazer_veto':
-				return this.desfazerVeto(a.veto, a.slug);
+				return this.desfazerVeto(a.slug, a.veto);
+			case 'veto_manter':
+				esquecerDesfazer(this.pastaDasChaves, this.raiz, a.slug, a.veto);
+				return {ok: true, slug: a.slug};
 			case 'config_ler':
 				this.emitirConfig(lerConfiguracoes(this.arquivoDaConfig));
 				return {ok: true};
@@ -306,6 +310,10 @@ class PonteReal implements Ponte {
 				return this.gravarConfig(a.config);
 			case 'meta_cancelar':
 				return this.cancelarMeta(a.sessao);
+			case 'arquivos_listar': {
+				const arquivos = arquivosDoVideo(this.raiz, a.slug);
+				return arquivos ? {ok: true, slug: a.slug, arquivos} : {ok: false, erro: `Não há o vídeo ${a.slug} em src/videos/.`};
+			}
 		}
 	}
 
@@ -367,7 +375,6 @@ class PonteReal implements Ponte {
 		this.vigias.clear();
 		void this.quadros?.fechar().catch(() => {});
 		await Promise.all(fechando);
-		this.restauros.clear();
 		this.aprovadasAqui.clear();
 		this.raiz = raiz;
 		this.quadros = this.quadrosPara(raiz);
@@ -375,7 +382,13 @@ class PonteReal implements Ponte {
 	}
 
 	private lista(): ResumoNaLista[] {
-		return listarVideos(this.raiz).map((v): ResumoNaLista => (v.legado ? {slug: v.slug, titulo: v.slug, legado: true} : {slug: v.slug, titulo: v.titulo, legado: false, fase: v.fase, esperando: v.esperando, gasto: v.gasto}));
+		return listarVideos(this.raiz).map((v): ResumoNaLista =>
+			v.legado
+				? {slug: v.slug, titulo: v.slug, legado: true}
+				: 'ilegivel' in v
+					? {slug: v.slug, titulo: v.slug, legado: false, ilegivel: true, erro: v.erro}
+					: {slug: v.slug, titulo: v.titulo, legado: false, fase: v.fase, esperando: v.esperando, gasto: v.gasto},
+		);
 	}
 
 	/** Snapshot e depois os eventos novos. Com `desde`, quem reconecta já tem o estado: só os eventos depois dele. */
@@ -391,7 +404,7 @@ class PonteReal implements Ponte {
 		if (desde !== undefined && desde >= 1 && desde <= ultimo) {
 			for (const ev of eventos) if (ev.seq > desde) this.emitir({tipo: 'evento', slug, evento: ev});
 		} else {
-			this.emitir({tipo: 'snapshot', slug, estado: verificar(carregar(slug, this.raiz) as Estado, hasherDoDisco(this.raiz)), historico: eventos});
+			this.emitir({tipo: 'snapshot', slug, estado: verificar(carregar(slug, this.raiz) as Estado, hasherDoDisco(this.raiz)), historico: eventos, desfaziveis: vetosDesfaziveis(this.pastaDasChaves, this.raiz, slug)});
 		}
 		this.vigiar(slug, ultimo, true);
 		for (const s of this.sessoes.values()) if (s.slug === slug) this.anunciar(s);
@@ -399,11 +412,21 @@ class PonteReal implements Ponte {
 		return {ok: true, slug};
 	}
 
-	private async videoNovo(pedido: string, titulo: string, modelo?: Modelo, marca?: string): Promise<Resposta> {
-		const base = slugificar(titulo);
-		let slug = base;
-		for (let n = 2; existsSync(join(this.raiz, 'src', 'videos', slug)); n++) slug = `${base}-${n}`;
-		await novo({raiz: this.raiz, executar: this.executarNovo}, {slug, titulo, ...(marca && {marca})});
+	private async videoNovo(a: Extract<Acao, {tipo: 'video_novo'}>): Promise<Resposta> {
+		const {pedido, titulo, modelo, marca, estilo, vertical, narracao} = a;
+		const existe = (s: string) => existsSync(join(this.raiz, 'src', 'videos', s));
+		let slug: string;
+		if (a.slug !== undefined) {
+			// O slug que a pessoa escolheu (ou editou) vale como veio: se já existe, ela decide outro, a ponte não renomeia por baixo.
+			if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(a.slug)) throw new Error(`O slug "${a.slug}" não serve de nome de pasta: use letras minúsculas, números e hífens.`);
+			if (existe(a.slug)) throw new Error(`src/videos/${a.slug} já existe. Escolha outro slug ou abra o existente.`);
+			slug = a.slug;
+		} else {
+			const base = slugificar(titulo);
+			slug = base;
+			for (let n = 2; existe(slug); n++) slug = `${base}-${n}`;
+		}
+		await novo({raiz: this.raiz, executar: this.executarNovo}, {slug, titulo, ...(marca && {marca}), ...(estilo && {estilo}), ...(vertical && {vertical}), ...(narracao === false && {narracao})});
 		if (!temHistorico(slug, this.raiz)) throw new Error(`bun run novo terminou, mas src/videos/${slug}/historico.jsonl não existe.`);
 		registrar(slug, {tipo: 'briefing_atualizado', por: this.autorHumano, campos: {pedido}}, {raiz: this.raiz});
 		this.vigias.get(slug)?.verificarAgora();
@@ -476,11 +499,11 @@ class PonteReal implements Ponte {
 		return {ok: true, sessao: id, slug: s.slug};
 	}
 
-	private async comentar(item: string, texto: string, alvo?: Extract<Acao, {tipo: 'comentar'}>['alvo'], slugPedido?: string): Promise<Resposta> {
-		const slug = this.escolherVideo(slugPedido, (e) => item in e.itens, `o item "${item}"`);
+	private async comentar({slug, item, texto, alvo, respondeA}: Extract<Acao, {tipo: 'comentar'}>): Promise<Resposta> {
 		this.exigirEscrita(slug);
+		if (!(item in (carregar(slug, this.raiz) as Estado).itens)) throw new Error(`O vídeo ${slug} não tem o item "${item}".`);
 		const alvoCompleto = await this.comElemento(slug, item, alvo);
-		const evento = registrar(slug, {tipo: 'comentario', por: this.autorHumano, item, texto, ...(alvoCompleto && {alvo: alvoCompleto})}, {raiz: this.raiz});
+		const evento = registrar(slug, {tipo: 'comentario', por: this.autorHumano, item, texto, ...(alvoCompleto && {alvo: alvoCompleto}), ...(respondeA !== undefined && {respondeA})}, {raiz: this.raiz});
 		this.vigias.get(slug)?.verificarAgora();
 		// Quem publicou o item recebe na hora, se estiver viva; senão lê no próximo video_estado (`pendentesDa`). A mensagem não
 		// leva o texto: video_estado entrega e marca `comentario_entregue`, e assim o comentário não aparece duas vezes.
@@ -531,11 +554,26 @@ class PonteReal implements Ponte {
 		return {ok: true, slug};
 	}
 
+	/**
+	 * Com um turno em curso, a meta vale a partir do fim dele (lá ela é avaliada). Com o pi parado, ela é avaliada já: se a condição já
+	 * vale, ou se um portão espera você, não há o que seguir e a pessoa fica sabendo por quê; senão o pi segue na hora.
+	 */
 	private async definirMeta(id: string, condicao: Meta['condicao']): Promise<Resposta> {
 		const s = this.viva(id);
+		this.exigirEscrita(s.slug);
+		const parado = !s.ocupada && s.fila.tamanho === 0;
+		if (parado) {
+			const estado = carregar(s.slug, this.raiz) as Estado;
+			if (condicaoVale(estado, condicao)) throw new Error('A condição da meta já vale agora: não há o que o pi seguir fazendo.');
+			const pendente = pedidosPendentes(estado)[0];
+			if (pendente) {
+				throw new Error(`O portão "${pendente.fase}" (pedido ${pendente.pedido}) espera você, e uma meta nunca atravessa portão. Aprove ou peça mudança, e defina a meta depois.`);
+			}
+		}
 		registrar(s.slug, {tipo: 'meta_definida', por: this.autorHumano, sessao: s.id, condicao}, {raiz: this.raiz});
 		this.vigias.get(s.slug)?.verificarAgora();
 		s.meta = {condicao, semProgresso: 0};
+		if (parado && decidirMeta(carregar(s.slug, this.raiz) as Estado, s.meta).acao === 'segue') this.iniciarTurno(s, SEGUE_DA_META);
 		return {ok: true, sessao: id, slug: s.slug};
 	}
 
@@ -571,19 +609,21 @@ class PonteReal implements Ponte {
 		return {ok: true, sessao: id, slug: s.slug};
 	}
 
-	private async desfazerVeto(seq: number, slugPedido?: string): Promise<Resposta> {
-		const slug = this.escolherVideo(slugPedido, (_e, eventos) => eventos.some((ev) => ev.seq === seq && ev.tipo === 'veto' && ev.camada === 'auditoria'), `o veto ${seq} da auditoria`);
+	private async desfazerVeto(slug: string, seq: number): Promise<Resposta> {
 		this.exigirEscrita(slug);
 		const veto = ler(slug, this.raiz).find((ev) => ev.seq === seq);
 		if (veto?.tipo !== 'veto' || veto.camada !== 'auditoria') throw new Error(`O evento ${seq} de ${slug} não é um veto da auditoria.`);
 		const caminho = veto.motivo.slice(0, Math.max(veto.motivo.indexOf(': '), 0));
-		const restauro = this.restauros.get(`${slug}\n${veto.motivo}`);
-		if (!caminho || !restauro) {
-			throw new Error(`Não há o que desfazer no veto ${seq}: ele não aponta um arquivo, ou o Estúdio foi reiniciado e não guardou o estado de antes (use \`git diff -- <arquivo>\` e \`git checkout -- <arquivo>\`).`);
+		const guardado = caminho ? lerDesfazer(this.pastaDasChaves, this.raiz, slug, seq) : undefined;
+		if (!guardado) {
+			throw new Error(`Não há o que desfazer no veto ${seq}: ele não aponta um arquivo, ou o Estúdio não guardou o estado de antes (use \`git diff -- <arquivo>\` e \`git checkout -- <arquivo>\`).`);
 		}
-		restaurar(this.raiz, caminho, restauro);
+		if (mudouDesdeOTurno(this.raiz, guardado)) {
+			throw new Error(`${caminho} mudou depois do turno do veto ${seq}: voltar ao que era antes apagaria o que veio depois. Confira com \`git diff -- ${caminho}\` e desfaça à mão o que for preciso.`);
+		}
+		restaurar(this.raiz, caminho, guardado.restauro);
 		registrar(slug, {tipo: 'decisao', por: this.autorHumano, texto: `Veto ${seq} desfeito: ${caminho} voltou ao que era antes do turno.`, onde: caminho}, {raiz: this.raiz});
-		this.restauros.delete(`${slug}\n${veto.motivo}`);
+		esquecerDesfazer(this.pastaDasChaves, this.raiz, slug, seq);
 		this.vigias.get(slug)?.verificarAgora();
 		return {ok: true, slug};
 	}
@@ -592,25 +632,6 @@ class PonteReal implements Ponte {
 
 	private exigirEscrita(slug: string): void {
 		if (ehLegado(carregar(slug, this.raiz))) throw new Error(`O vídeo ${slug} é legado (sem historico.jsonl): só leitura. Crie um vídeo novo para trabalhar com o agente.`);
-	}
-
-	/** O vídeo de uma ação que não traz o slug (`comentar`, `desfazer_veto`): os assinados, do mais recente, depois os demais. */
-	private escolherVideo(pedido: string | undefined, serve: (e: Estado, eventos: Evento[]) => boolean, oQue: string): string {
-		if (pedido) return pedido;
-		const candidatos = [...new Set([...[...this.vigias.keys()].reverse(), ...listarVideos(this.raiz).filter((v) => !v.legado).map((v) => v.slug)])];
-		const achados = candidatos.filter((slug) => {
-			if (!temHistorico(slug, this.raiz)) return false;
-			try {
-				const eventos = ler(slug, this.raiz);
-				return serve(carregar(slug, this.raiz) as Estado, eventos);
-			} catch {
-				return false;
-			}
-		});
-		if (achados.length === 0) throw new Error(`Não achei ${oQue} em nenhum vídeo.`);
-		const assinado = achados.find((s) => this.vigias.has(s));
-		if (achados.length > 1 && !assinado) throw new Error(`${oQue[0]!.toUpperCase()}${oQue.slice(1)} existe em mais de um vídeo (${achados.join(', ')}); diga de qual.`);
-		return assinado ?? achados[0]!;
 	}
 
 	private vigiar(slug: string, desde: number, recente = false): Vigia {
@@ -799,21 +820,29 @@ class PonteReal implements Ponte {
 		const agente: Autor = {tipo: 'agente', sessao: {id: s.id, modelo: s.modelo, origem: 'estudio'}};
 		const eventos = ler(s.slug, this.raiz).filter((e) => e.seq > turno.seqInicial);
 		// A extensão do pi audita o mesmo turno com o mesmo texto: o que ela já registrou não se repete.
-		const registrado = (motivo: string) => eventos.some((e) => e.tipo === 'veto' && e.camada === 'auditoria' && e.motivo === motivo);
-		const vetar = (motivo: string) => {
-			if (registrado(motivo)) return;
+		const registrado = (motivo: string) => eventos.find((e) => e.tipo === 'veto' && e.camada === 'auditoria' && e.motivo === motivo)?.seq;
+		/** O seq do veto deste turno com este motivo: o que a extensão já gravou, ou o que a ponte grava agora. */
+		const vetar = (motivo: string): number | undefined => {
+			const ja = registrado(motivo);
+			if (ja !== undefined) return ja;
 			try {
-				registrarVeto(s.slug, agente, {ferramenta: 'auditoria', motivo, camada: 'auditoria'}, {raiz: this.raiz});
+				return registrarVeto(s.slug, agente, {ferramenta: 'auditoria', motivo, camada: 'auditoria'}, {raiz: this.raiz}).seq;
 			} catch (erro) {
 				this.agente(s, {tipo: 'erro', texto: `Não consegui registrar o veto da auditoria (${motivo}): ${mensagemDe(erro)}`});
+				return undefined;
 			}
 		};
 
 		try {
 			if (turno.auditoria) {
 				for (const v of fecharTurno(this.raiz, turno.auditoria, estado, this.status).vetos) {
-					this.restauros.set(`${s.slug}\n${v.motivo}`, v.restauro);
-					vetar(v.motivo);
+					const seq = vetar(v.motivo);
+					if (seq === undefined) continue; // sem o evento não há botão de desfazer
+					try {
+						guardarDesfazer(this.pastaDasChaves, this.raiz, s.slug, seq, {caminho: v.caminho, depois: v.depois, restauro: v.restauro});
+					} catch (erro) {
+						this.agente(s, {tipo: 'erro', texto: `Não consegui guardar o estado de antes de ${v.caminho}; desfazer o veto não vai funcionar (use git): ${mensagemDe(erro)}`});
+					}
 				}
 			}
 		} catch (erro) {

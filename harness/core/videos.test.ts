@@ -38,6 +38,16 @@ describe('listarVideos', () => {
 			{slug: 'novo', legado: false, titulo: 'Validação', fase: 'tratamento', esperando: true, gasto: 0},
 		]);
 	});
+
+	it('um histórico ilegível não derruba a lista: o vídeo aparece como ilegível, com a linha do erro', () => {
+		const raiz = raizDeTeste('bom');
+		gravarHistorico(raiz, 'bom', ATE_O_TRATAMENTO);
+		escrever(raiz, 'src/videos/quebrado/historico.jsonl', `${readFileSync(join(raiz, 'src/videos/bom/historico.jsonl'), 'utf8')}{"seq": 99, "tipo": "custo", "valor": "antigo"}\n`);
+		const lista = listarVideos(raiz);
+		expect(lista.map((v) => v.slug)).toEqual(['bom', 'quebrado']);
+		expect(lista[0]).toMatchObject({slug: 'bom', legado: false, fase: 'tratamento'});
+		expect(lista[1]).toEqual({slug: 'quebrado', legado: false, ilegivel: true, erro: expect.stringMatching(/historico\.jsonl:\d+/)});
+	});
 });
 
 describe('aprovar', () => {
